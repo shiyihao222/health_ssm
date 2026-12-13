@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="
+           http://www.springframework.org/schema/beans
+           http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+    <!-- 先创建 User 对象，供 HelloSpring 的 user 属性引用 -->
+    <bean id="user" class="com.syh.pojo.User">
+        <property name="uid" value="1"/>
+        <property name="account" value="张三"/>
+    </bean>
+
+    <!-- HelloSpring：set注入所有类型属性 -->
+    <bean id="helloSpring" class="com.syh.pojo.HelloSpring">
+
+        <!-- 1. JavaBean 对象类型：使用 ref 引用容器中已有的 bean -->
+        <property name="user" ref="user"/>
+
+        <!-- 2. 字符串类型 -->
+        <property name="name" value="Spring学习"/>
+
+        <!-- 3. List 集合类型 -->
+        <property name="list">
+            <list>
+                <value>苹果</value>
+                <value>香蕉</value>
+                <value>橘子</value>
+            </list>
+        </property>
+
+        <!-- 4. 数组类型 -->
+        <property name="array">
+            <array>
+                <value>数组元素1</value>
+                <value>数组元素2</value>
+            </array>
+        </property>
+
+        <!-- 5. Set 集合类型 -->
+        <property name="set">
+            <set>
+                <value>Set元素A</value>
+                <value>Set元素B</value>
+                <value>Set元素A</value>  <!-- 重复元素会被过滤 -->
+            </set>
+        </property>
+
+        <!-- 6. Map 集合类型 -->
+        <property name="map">
+            <map>
+                <entry key="id" value="100"/>
+                <entry key="name" value="李四"/>
+                <entry key="user" value-ref="user"/>  <!-- value 是对象时用 value-ref -->
+            </map>
+        </property>
+
+        <!-- 7. Properties 类型 -->
+        <property name="props">
+            <props>
+                <prop key="driver">com.mysql.cj.jdbc.Driver</prop>
+                <prop key="url">jdbc:mysql://localhost:3306/test</prop>
+                <prop key="username">root</prop>
+            </props>
+        </property>
+
+        <!-- 8. 空字符串：value 什么都不写，就是空串 "" -->
+        <property name="emptyString" value=""/>
+
+        <!-- 9. null 值：value="" 是空串不是 null，必须用 <null/> 标签 -->
+        <property name="nullValue">
+            <null/>
+        </property>
+
+    </bean>
+
+</beans>

@@ -1,0 +1,65 @@
+<!DOCTYPE web-app PUBLIC
+ "-//Sun Microsystems, Inc.//DTD Web Application 2.3//EN"
+ "http://java.sun.com/dtd/web-app_2_3.dtd" >
+
+<web-app>
+  <display-name>Archetype Created Web Application</display-name>
+
+  <!-- 统一请求/响应编码为 UTF-8，否则路径上的中文查询条件会被按 ISO-8859-1 解码成乱码 -->
+  <filter>
+    <filter-name>characterEncodingFilter</filter-name>
+    <filter-class>org.springframework.web.filter.CharacterEncodingFilter</filter-class>
+    <init-param>
+      <param-name>encoding</param-name>
+      <param-value>UTF-8</param-value>
+    </init-param>
+    <init-param>
+      <param-name>forceEncoding</param-name>
+      <param-value>true</param-value>
+    </init-param>
+  </filter>
+  <filter-mapping>
+    <filter-name>characterEncodingFilter</filter-name>
+    <url-pattern>/*</url-pattern>
+  </filter-mapping>
+
+  <!-- 表单默认只支持 GET/POST，用该过滤器把 POST + _method=put 转成 PUT 请求，
+       这样编辑表单可以提交到 @PutMapping 方法。 -->
+  <filter>
+    <filter-name>hiddenHttpMethodFilter</filter-name>
+    <filter-class>org.springframework.web.filter.HiddenHttpMethodFilter</filter-class>
+  </filter>
+  <filter-mapping>
+    <filter-name>hiddenHttpMethodFilter</filter-name>
+    <url-pattern>/*</url-pattern>
+  </filter-mapping>
+
+  <!-- 配置中央控制器: -->
+  <!-- 控制器 -->
+  <servlet>
+    <!-- 控制器的名字 -->
+    <servlet-name>springmvc</servlet-name>
+    <!-- 控制器处理的类:中心控制器 -->
+    <servlet-class>org.springframework.web.servlet.DispatcherServlet</servlet-class>
+    <!-- 引入springmvc的配置文件:分配要处理该请求的服务器 -->
+    <init-param>
+      <!-- 引入配置文件的位置:
+           classpath*:文件从根路径开始寻找.
+       -->
+      <param-name>contextConfigLocation</param-name>
+      <param-value>classpath*:springs/springmvc.xml</param-value>
+    </init-param>
+  </servlet>
+  <!-- 映射控制器 -->
+  <servlet-mapping>
+    <!-- 控制器的名字 -->
+    <servlet-name>springmvc</servlet-name>
+    <!-- 要拦截的请求路径的规则 -->
+    <!-- /:拦截所有文件.(包括图片,js,css)
+        *.do:只拦截以.do结尾的请求-->
+    <url-pattern>*.do</url-pattern>
+  </servlet-mapping>
+
+</web-app>
+
+

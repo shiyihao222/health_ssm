@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:context="http://www.springframework.org/schema/context"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+        http://www.springframework.org/schema/beans/spring-beans.xsd
+        http://www.springframework.org/schema/context
+        http://www.springframework.org/schema/context/spring-context.xsd">
+
+    <!-- 引入spring-service配置文件: -->
+    <import resource="spring-service.xml"/>
+
+    <!-- 开启注解扫描包: -->
+    <context:component-scan base-package="com.syh.controller"/>
+
+    <!-- 创建一个控制器的对象:对象负责处理对应的分配的请求.
+          name:要处理的请求路径.
+    -->
+    <bean name="/loginIn.do" class="com.syh.controller.LoginInController"></bean>
+
+    <!-- 配置视图解析器: -->
+    <bean class="org.springframework.web.servlet.view.InternalResourceViewResolver">
+        <!-- 前缀 /WEB-INF/jsp/  login  .jsp-->
+        <property name="prefix" value="/WEB-INF/jsp/"/>
+        <!-- 后缀 -->
+        <property name="suffix" value=".jsp"/>
+    </bean>
+
+    <!-- 配置文件上传解析器:
+         表单 enctype="multipart/form-data" 的请求必须由它解析，
+         控制器里才能用 MultipartFile 接收上传的头像文件。
+         id 必须叫 multipartResolver（DispatcherServlet 按这个名字查找）。
+         defaultEncoding 解决中文文件名乱码，maxUploadSize 限制单文件 5MB。
+    -->
+    <bean id="multipartResolver"
+          class="org.springframework.web.multipart.commons.CommonsMultipartResolver">
+        <property name="defaultEncoding" value="UTF-8"/>
+        <!-- 单位字节：5 * 1024 * 1024 -->
+        <property name="maxUploadSize" value="5242880"/>
+    </bean>
+</beans>
