@@ -1,0 +1,9 @@
+# 数据库连接配置模板
+# 使用方法：复制本文件为同目录下的 jdbc.properties，把 password 换成你本机的真实密码。
+# jdbc.properties 已被 .gitignore 忽略，不会提交到仓库。
+# 缺少该文件时应用会启动失败，报错形如：
+#   java.io.FileNotFoundException: class path resource [jdbc.properties] cannot be opened because it does not exist
+jdbc.driver=com.mysql.cj.jdbc.Driver
+jdbc.url=jdbc:mysql://localhost:3306/dbms_health?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+jdbc.username=root
+jdbc.password=your_password_here
