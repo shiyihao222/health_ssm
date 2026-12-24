@@ -31,4 +31,7 @@ public interface JkXinxiService {
 
     // 分页条件查询：name 为用户姓名，传 null 或空串表示查询全部
     PageInfo<JkXinxi> getJKXinXiPage(int pageNum, int pageSize, String name);
+
+    // 按查询条件查询全部健康信息（导出用，不分页）：name 为空表示查询全部
+    List<JkXinxi> getJkXinxiByName(String name);
 }

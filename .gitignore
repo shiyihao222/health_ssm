@@ -6,6 +6,9 @@ target/
 ### 数据库真实连接信息（只提交 jdbc.properties.example 模板）###
 src/main/resources/jdbc.properties
 
+### AI大模型密钥（只提交 ai.properties.example 模板）###
+src/main/resources/ai.properties
+
 ### 本地工作区数据（含本机路径与操作日志，不入库）###
 /.workbuddy/
 

@@ -1,5 +1,6 @@
 package com.syh.controller;
 
+import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.github.pagehelper.PageInfo;
 import com.syh.pojo.JkXinxi;
@@ -21,7 +22,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
+import java.text.SimpleDateFormat;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @Controller
@@ -167,6 +170,36 @@ public class JkXinXiController {
         result.put("success", success);
         result.put("msg", success ? "删除成功" : "删除失败，该记录不存在");
         return result.toJSONString();
+    }
+
+    /**
+     * 按查询条件导出健康信息（Ajax）。
+     * 查询条件仍是页面搜索框里的用户姓名（name），查出符合条件的全部记录（不分页），
+     * 返回 JSON 数组，页面用 layui 的 excel 模块生成 xlsx 并下载到本地磁盘。
+     */
+    @GetMapping(value = "/exportJKXinXi.do", produces = "application/json;charset=UTF-8")
+    @ResponseBody
+    public String exportJKXinXi(@RequestParam(value = "name", required = false) String name) {
+        List<JkXinxi> list = jkXinXiService.getJkXinxiByName(name);
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+        JSONArray array = new JSONArray();
+        for (JkXinxi jk : list) {
+            JSONObject item = new JSONObject();
+            item.put("id", jk.getId());
+            item.put("addtime", jk.getAddtime() == null ? "" : sdf.format(jk.getAddtime()));
+            Integer uid = (jk.getUser() != null && jk.getUser().getUid() != null)
+                    ? jk.getUser().getUid() : jk.getUid();
+            item.put("uid", uid);
+            item.put("name", (jk.getUser() != null && jk.getUser().getName() != null)
+                    ? jk.getUser().getName() : "");
+            item.put("height", jk.getHeight());
+            item.put("weight", jk.getWeight());
+            item.put("bloodPressure", jk.getBloodPressure());
+            item.put("heartRate", jk.getHeartRate());
+            item.put("updateTime", jk.getUpdateTime() == null ? "" : sdf.format(jk.getUpdateTime()));
+            array.add(item);
+        }
+        return array.toJSONString();
     }
 
     // 列表地址：无查询条件时不拼接 name 路径

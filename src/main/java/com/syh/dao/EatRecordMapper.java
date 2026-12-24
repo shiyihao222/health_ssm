@@ -4,6 +4,7 @@ import com.syh.pojo.EatRecord;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Options;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Result;
 import org.apache.ibatis.annotations.ResultMap;
 import org.apache.ibatis.annotations.Results;
@@ -105,4 +106,29 @@ public interface EatRecordMapper {
             @Result(property = "user.name", column = "u_name")
     })
     List<EatRecord> selectAllWithUser();
+
+    // 根据主键查询（带所属用户信息），编辑页面需要显示用户姓名
+    @Select("SELECT er.id, er.addtime, er.uid AS er_uid, er.breakfast, er.lunch, er.dinner, " +
+            "u.uid AS u_uid, u.account AS u_account, u.name AS u_name " +
+            "FROM eat_record er LEFT JOIN user u ON er.uid = u.uid WHERE er.id = #{id}")
+    @ResultMap("eatWithUserMap")
+    EatRecord selectByPrimaryKeyWithUser(Integer id);
+
+    // 分页/条件查询（带所属用户信息）
+    // keyword 为空表示查询全部；不为空时按“用户姓名模糊”或“用户编号精确”筛选
+    // order by：创建时间倒序，id 倒序用于同一时间的稳定排序
+    @Select({"<script>",
+            "SELECT er.id, er.addtime, er.uid AS er_uid, er.breakfast, er.lunch, er.dinner,",
+            "u.uid AS u_uid, u.account AS u_account, u.name AS u_name",
+            "FROM eat_record er LEFT JOIN user u ON er.uid = u.uid",
+            "<where>",
+            "<if test=\"keyword != null and keyword != ''\">",
+            "AND (u.name LIKE CONCAT('%', #{keyword}, '%')",
+            "OR CAST(er.uid AS CHAR) = #{keyword})",
+            "</if>",
+            "</where>",
+            "ORDER BY er.addtime DESC, er.id DESC",
+            "</script>"})
+    @ResultMap("eatWithUserMap")
+    List<EatRecord> selectPageWithUser(@Param("keyword") String keyword);
 }

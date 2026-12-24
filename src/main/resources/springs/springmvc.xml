@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <beans xmlns="http://www.springframework.org/schema/beans"
        xmlns:context="http://www.springframework.org/schema/context"
+       xmlns:mvc="http://www.springframework.org/schema/mvc"
        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:schemaLocation="http://www.springframework.org/schema/beans
         http://www.springframework.org/schema/beans/spring-beans.xsd
         http://www.springframework.org/schema/context
-        http://www.springframework.org/schema/context/spring-context.xsd">
+        http://www.springframework.org/schema/context/spring-context.xsd
+        http://www.springframework.org/schema/mvc
+        http://www.springframework.org/schema/mvc/spring-mvc.xsd">
 
     <!-- 引入spring-service配置文件: -->
     <import resource="spring-service.xml"/>
@@ -38,4 +41,23 @@
         <!-- 单位字节：5 * 1024 * 1024 -->
         <property name="maxUploadSize" value="5242880"/>
     </bean>
+
+    <!-- 配置拦截器:
+         DispatcherServlet 在 web.xml 中映射 *.do，这里对所有请求路径配置拦截；
+         除登录、注册等入口请求外，其余请求都必须登录后才能访问。
+         未登录时 LoginInterceptor 会重定向回登录页面。
+    -->
+    <mvc:interceptors>
+        <mvc:interceptor>
+            <mvc:mapping path="/**"/>
+            <!-- 登录入口：必须放行，否则永远无法登录 -->
+            <mvc:exclude-mapping path="/loginIn.do"/>
+            <!-- 用户注册相关：未登录也要能打开注册页、验证账号、提交注册 -->
+            <mvc:exclude-mapping path="/user/toZhuCe.do"/>
+            <mvc:exclude-mapping path="/user/getUserByAcc.do"/>
+            <mvc:exclude-mapping path="/user/register.do"/>
+            <!-- 拦截器类 -->
+            <bean class="com.syh.interceptor.LoginInterceptor"/>
+        </mvc:interceptor>
+    </mvc:interceptors>
 </beans>

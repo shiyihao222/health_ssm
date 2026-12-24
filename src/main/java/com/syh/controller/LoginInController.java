@@ -1,5 +1,6 @@
 package com.syh.controller;
 
+import com.syh.interceptor.LoginInterceptor;
 import com.syh.service.AdminService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.Nullable;
@@ -8,6 +9,7 @@ import org.springframework.web.servlet.mvc.Controller;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
 
 //控制器类:
 public class LoginInController implements Controller {
@@ -32,6 +34,12 @@ public class LoginInController implements Controller {
             //调用管理员的登录业务:
             boolean flag = as.login(userName, pwd);
             String view = flag ? "a_homepage" : "login";
+            if (flag) {
+                // 登录成功：把登录信息存入 session，拦截器据此放行后续请求
+                HttpSession session = request.getSession();
+                session.setAttribute(LoginInterceptor.LOGIN_USER, userName);
+                session.setAttribute(LoginInterceptor.LOGIN_TYPE, type);
+            }
             mav.setViewName(view);
         } else if ("2".equals(type)) {//用户
             //调用用户的登录业务:

@@ -93,6 +93,13 @@ public class JkXinxiServiceImpl implements JkXinxiService {
         return new PageInfo<>(list);
     }
 
+    @Override
+    public List<JkXinxi> getJkXinxiByName(String name) {
+        // 导出不分页，直接查询符合条件的全部记录；空条件表示查询全部
+        String condition = (name == null || name.trim().isEmpty()) ? null : name.trim();
+        return jkXinxiMapper.getAllJKXinXi(condition);
+    }
+
     // 判断表单值是否为空（null、空字符串或只有空白字符）
     private boolean isBlank(Object value) {
         return value == null || String.valueOf(value).trim().isEmpty();

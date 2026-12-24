@@ -39,9 +39,11 @@ public interface JkXinxiMapper {
             @Result(property = "updateTime",column = "update_time"),
             @Result(property = "user.uid",column = "uid"),
             @Result(property = "user.name",column = "name"),
+            @Result(property = "user.gender",column = "gender"),
+            @Result(property = "user.age",column = "age"),
             @Result(property = "user.idCard",column = "id_card")
     })
-    @Select("select j.*,u.uid,u.name,u.id_card from jk_xinxi j," +
+    @Select("select j.*,u.uid,u.name,u.gender,u.age,u.id_card from jk_xinxi j," +
             "user u where j.uid = u.uid and j.id = #{id}")
     JkXinxi getJkXinXiById(Integer id);
     //修改:

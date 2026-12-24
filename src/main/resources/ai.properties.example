@@ -1,0 +1,49 @@
+# AI大模型配置(OpenAI兼容的chat/completions接口)
+# 复制本文件为 ai.properties，并把 ai.api.key 换成自己的密钥
+# 接口地址必须写到 /chat/completions 完整路径
+ai.api.url=https://ws-sbhl7bvbt5nyobno.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions
+ai.api.key=你的API Key
+ai.model=deepseek-v4.1-flash-1214
+# 请求超时时间(毫秒)
+ai.timeout=60000
+
+# 如果使用DeepSeek,改成下面三行:
+# 1.到 https://platform.deepseek.com/ 注册并创建API Key(以sk-开头)
+# 2.账户需要有余额,余额不足时接口会返回402 Insufficient Balance
+# 3.ai.model 常用 deepseek-chat,推理模型可用 deepseek-reasoner
+#ai.api.url=https://api.deepseek.com/chat/completions
+#ai.api.key=你的DeepSeek API Key
+#ai.model=deepseek-chat
+
+# 如果使用阿里通义千问(DashScope兼容模式),改成下面三行:
+# 1.到阿里云百炼控制台 https://bailian.console.aliyun.com/ 开通服务并创建API Key(以sk-开头)
+# 2.新用户一般有免费额度,超出后按量计费
+# 3.ai.model 可选 qwen-plus、qwen-turbo、qwen-max 等
+#ai.api.url=https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions
+#ai.api.key=你的百炼API Key
+#ai.model=qwen-plus
+
+# 如果使用OpenAI,改成下面三行:
+# 1.到 https://platform.openai.com/api-keys 创建API Key(以sk-开头)
+# 2.需要网络能访问OpenAI服务,且账户有余额
+# 3.ai.model 可选 gpt-4o-mini、gpt-4o 等
+#ai.api.url=https://api.openai.com/v1/chat/completions
+#ai.api.key=你的OpenAI API Key
+#ai.model=gpt-4o-mini
+
+# 如果使用火山方舟(豆包),改成下面三行:
+# 1.到火山方舟控制台 https://console.volcengine.com/ark 开通服务并创建API Key(形如UUID)
+# 2.ai.model 填推理接入点ID(ep-开头)或豆包模型名(以控制台显示的为准)
+# 3.注意豆包接口需要账户已开通并有余量
+#ai.api.url=https://ark.cn-beijing.volces.com/api/v3/chat/completions
+#ai.api.key=你的火山方舟API Key
+#ai.model=doubao-seed-1-6-250615
+
+# 如果使用本地的Ollama大模型(Ollama不校验密钥,ai.api.key填任意非空值即可):
+# 1.安装Ollama: https://ollama.com/
+# 2.下载模型(示例): ollama pull qwen2.5:7b
+# 3.取消下面三行的注释,模型名改成 ollama list 中显示的模型
+# 注意:模型首次加载较慢,可把上面的 ai.timeout 调大(例如 120000)
+#ai.api.url=http://localhost:11434/v1/chat/completions
+#ai.api.key=ollama
+#ai.model=qwen2.5:7b

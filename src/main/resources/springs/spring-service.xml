@@ -11,6 +11,14 @@
     <!-- 1. 引入 DAO 层的整合配置 -->
     <import resource="spring-dao.xml"/>
 
+    <!-- 1.1 读取属性配置文件：
+         jdbc.properties 为数据库连接配置，ai.properties 为 AI 大模型接口配置。
+         这里统一用一次 property-placeholder 加载，@Value("${ai.xxx}") 才能取到值；
+         同一个 Spring 容器中多个 property-placeholder 会互相冲突，所以合并成一行写。 -->
+    <context:property-placeholder
+            location="classpath:jdbc.properties,classpath:ai.properties"
+            file-encoding="UTF-8"/>
+
     <!-- 2. 开启注解扫描：扫描 Service 层组件（@Service、@Autowired 等） -->
     <context:component-scan base-package="com.syh.service"/>
 

@@ -27,6 +27,14 @@
     <script type="text/javascript" src="/js/jquery-1.3.2.min.js"></script>
     <script src="/layui/layui.js"></script>
     <script type="text/javascript" src="/js/xadmin.js"></script>
+    <script type="text/javascript">
+        // excel.js 内置的旧版 Blob polyfill 在部分新版浏览器中会被误启用，
+        // 覆盖原生 Blob 与 URL.createObjectURL，导致导出文件损坏。
+        // 在加载 excel.js 之前先把浏览器原生实现存下来，导出下载时使用。
+        window.__nativeBlob = window.Blob;
+        window.__nativeCreateObjectURL = window.URL.createObjectURL;
+        window.__nativeRevokeObjectURL = window.URL.revokeObjectURL;
+    </script>
     <script src="/layui_exts/excel.js"></script>
     <style>
         body {
@@ -139,6 +147,7 @@
 
     <xblock>
         <button id="addAppartusBtn" class="layui-btn layui-btn-normal"> <i class="layui-icon">&#xe654;</i>添加</button>
+        <button id="exportBtn" class="layui-btn" style="margin-left: 8px;"> <i class="layui-icon">&#xe67c;</i>导出</button>
         <span class="x-right" style="line-height:40px">共有数据： ${page.list.size()} 条</span>
     </xblock>
 
@@ -171,6 +180,10 @@
                 <td>${jk.heartRate}</td>
                 <td><fmt:formatDate value="${jk.updateTime}" pattern="yyyy-MM-dd HH:mm:ss"/></td>
                 <td class="td-manage">
+                    <a title="AI诊断" class="aiDiagnosis"
+                       href="${pageContext.request.contextPath}/aiDiagnosis/${jk.id}.do">
+                        <i class="layui-icon" style="color:#1E9FFF;">&#xe63a;</i>
+                    </a >
                     <a title="编辑" class="updateEdit" href="javascript:;"
                        data-id="${jk.id}" data-page="${page.pageNum}">
                         <i class="layui-icon">&#xe642;</i>
@@ -428,7 +441,7 @@
             }
 
             $.ajax({
-                url: contextPath + '/user/getA llUser.do', // UserController.getAllUser()
+                url: contextPath + '/user/getAllUser.do', // UserController.getAllUser()
                 type: 'GET',                              // 拿数据，请求方式与后端 @GetMapping 对应
                 dataType: 'json',                         // 接受的数据类型，期望返回 json 数组
                 success: function (users) {               // 打开模态框执行的内容
@@ -531,6 +544,106 @@
             });
         });
     }
+
+    // ===== 条件导出健康信息 =====
+    // 让 layui 知道 excel 扩展的位置（页面已引入 layui.js 与 /layui_exts/excel.js）
+    layui.config({
+        base: contextPath + '/layui_exts/'
+    }).extend({
+        excel: 'excel'
+    });
+
+    // 用 layui 的 excel 模块把查询到的健康信息导出为 xlsx 并下载到本地磁盘
+    function exportJkXinXi(excel, data, filename) {
+        // 清理 Windows 文件名非法字符，去掉用户自己输入的后缀再统一补 .xlsx
+        var safeName = filename.replace(/[\\\/:*?"<>|]/g, '_');
+        if (!/\.xlsx$/i.test(safeName)) {
+            safeName += '.xlsx';
+        }
+        // 二维数组：第一行表头，后面每行一条记录（layui excel 扩展的 aoa 格式）
+        var aoa = [['ID', '创建时间', '用户编号', '用户姓名', '身高(cm)', '体重(kg)', '血压', '心率', '更新时间']];
+        $.each(data, function (i, item) {
+            aoa.push([
+                item.id, item.addtime, item.uid, item.name,
+                item.height, item.weight, item.bloodPressure, item.heartRate, item.updateTime
+            ]);
+        });
+        // 导出：浏览器会弹出下载框并把文件保存到本地磁盘
+        // 1) layui excel 扩展内置的 FileSaver 创建的 <a> 没有挂到文档上，新版 Chrome 会静默拦截下载；
+        // 2) excel.js 里的旧 Blob polyfill 会把 createObjectURL 改成有缺陷的 data URL，导致文件损坏。
+        // 所以这里用前面保存的原生 Blob 和 URL.createObjectURL 重新生成下载链接。
+        var originalSaveAs = window.saveAs;
+        window.saveAs = function (blob, name) {
+            var bytes = blob && blob._buffer ? new Uint8Array(blob._buffer) : blob;
+            var nativeBlob = new window.__nativeBlob([bytes], {
+                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            });
+            var url = window.__nativeCreateObjectURL.call(window.URL, nativeBlob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = name || '导出数据.xlsx';
+            a.style.display = 'none';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () {
+                window.__nativeRevokeObjectURL.call(window.URL, url);
+            }, 1000);
+        };
+        try {
+            excel.exportExcel({'健康信息': aoa}, safeName, 'xlsx');
+        } finally {
+            window.saveAs = originalSaveAs;
+        }
+        layui.layer.msg('导出成功：' + safeName, {icon: 1, time: 2000});
+    }
+
+    // 当前时间，用于生成默认导出文件名
+    function exportTimestamp() {
+        var d = new Date();
+        var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+        return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate())
+            + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+    }
+
+    layui.use(['layer', 'excel'], function () {
+        var layer = layui.layer;
+        var excel = layui.excel;
+
+        // 点击“导出”：按当前查询条件查询全部符合条件的记录
+        $('#exportBtn').click(function () {
+            $.ajax({
+                url: contextPath + '/jkxx/exportJKXinXi.do',
+                type: 'GET',
+                data: {name: currentName()},
+                dataType: 'json',
+                success: function (data) {
+                    // 没有数据时提示不能导出
+                    if (!data || data.length === 0) {
+                        layer.msg('没有可导出的数据，不能导出', {icon: 0, time: 2000});
+                        return;
+                    }
+                    // 输入导出文件的文件名
+                    layer.prompt({
+                        title: '请输入导出文件名',
+                        value: '健康信息_' + exportTimestamp(),
+                        formType: 0
+                    }, function (filename, index) {
+                        filename = $.trim(filename);
+                        if (!filename) {
+                            layer.msg('文件名不能为空');
+                            return;
+                        }
+                        layer.close(index);
+                        exportJkXinXi(excel, data, filename);
+                    });
+                },
+                error: function () {
+                    layer.msg('查询导出数据失败，请检查网络后重试');
+                }
+            });
+        });
+    });
 </script>
 </body>
 </html>
