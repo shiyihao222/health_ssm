@@ -53,8 +53,9 @@ public class JkPingguServiceImpl implements JkPingguService {
 
     @Override
     public boolean updateJkPinggu(JkPinggu pinggu) {
-        // 业务判断：记录不为空，且必须带主键 id 和诊断医生 d_id
+        // 业务判断：记录不为空，且必须带主键 id、所属用户 uid 和诊断医生 d_id
         if (pinggu == null || pinggu.getId() == null || pinggu.getId() <= 0
+                || pinggu.getUid() == null || pinggu.getUid() <= 0
                 || pinggu.getD_id() == null || pinggu.getD_id() <= 0) {
             return false;
         }

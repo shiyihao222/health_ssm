@@ -63,12 +63,13 @@ public interface JkPingguMapper {
 
     /**
      * 根据主键修改（只修改编辑页允许改的字段）。
-     * 创建时间 addtime、记录时间 record_time 和所属用户 uid 不在这里修改：
-     * addtime 记录录入时间，record_time 自动生成后只读展示，用户也不允许改。
+     * 创建时间 addtime、记录时间 record_time 不在这里修改：
+     * addtime 记录录入时间，record_time 自动生成后只读展示。
      */
     @Update({"<script>",
             "UPDATE jk_pinggu",
             "<set>",
+            "  <if test=\"uid != null\">uid = #{uid},</if>",
             "  <if test=\"d_id != null\">d_id = #{d_id},</if>",
             "  <if test=\"physical_state != null\">physical_state = #{physical_state},</if>",
             "  <if test=\"diagnostic_report != null\">diagnostic_report = #{diagnostic_report},</if>",

@@ -17,7 +17,7 @@ public interface JkPingguService {
     // 根据id查询健康评估（带所属用户和诊断医生），查不到返回 null
     JkPinggu getJkPingguById(Integer id);
 
-    // 修改健康评估（只修改医生、健康状态、诊断报告、分析）
+    // 修改健康评估（只修改用户、医生、健康状态、诊断报告、分析）
     boolean updateJkPinggu(JkPinggu pinggu);
 
     // 分页查询（不带条件）

@@ -64,11 +64,13 @@
             // 提交前做非空和长度校验
             $('#f_auto').submit(function () {
                 // id 里带点号不能用 #id 选择，按 name 取医生下拉框的值
+                var uid = $.trim($('#uid').val());
                 var doctorId = $.trim($('select[name="doctor.d_id"]').val());
                 var physicalState = $.trim($('#physical_state').val());
                 var diagnosticReport = $.trim($('#diagnostic_report').val());
                 var analyse = $.trim($('#analyse').val());
 
+                if (!uid) { alert('请选择用户'); return false; }
                 if (!doctorId) { alert('请选择医生'); return false; }
                 if (!physicalState) { alert('请选择健康状态'); return false; }
                 if (!diagnosticReport) { alert('请输入诊断报告'); return false; }
@@ -99,12 +101,17 @@
             <input type="hidden" value="${pinggu.id}" name="id" id="id" class="layui-input"/>
 
             <div class="layui-form-item">
-                <label for="user.uid" class="layui-form-label">
+                <label for="uid" class="layui-form-label">
                     <span class="">用户编号</span>
                 </label>
                 <div class="layui-input-inline">
-                    <input type="text" id="user.uid" name="user.uid" autocomplete="off"
-                           value="${pinggu.uid}" class="layui-input" readonly>
+                    <%-- lay-search：输入关键字实时过滤下拉选项（纯前端筛选，提交的仍是原 select 的值） --%>
+                    <select id="uid" name="user.uid" class="layui-input" lay-search>
+                        <option value="">请选择用户</option>
+                        <c:forEach items="${userList}" var="u">
+                            <option value="${u.uid}" <c:if test="${u.uid == pinggu.uid}">selected</c:if>>${u.uid} - <c:out value="${u.name}"/></option>
+                        </c:forEach>
+                    </select>
                 </div>
             </div>
 
@@ -176,5 +183,20 @@
     </div>
 </div>
 
+<script>
+    // layui 2.4.5 的下拉搜索只在 keyup 时按输入内容过滤选项；
+    // 中文输入法组词/上屏时可能只触发 input、compositionend 而不触发 keyup，
+    // 这里在 document 上用事件委托统一监听并重新派发原生 keyup，让过滤结果和“无匹配项”提示及时刷新
+    // （事件委托在 layui 重新渲染下拉后依然有效）。
+    function refilterSelectSearch(event) {
+        var target = event.target;
+        if (target && target.tagName === 'INPUT'
+                && target.parentNode && (' ' + target.parentNode.className + ' ').indexOf(' layui-select-title ') !== -1) {
+            target.dispatchEvent(new Event('keyup', {bubbles: true}));
+        }
+    }
+    document.addEventListener('input', refilterSelectSearch);
+    document.addEventListener('compositionend', refilterSelectSearch);
+</script>
 </body>
 </html>

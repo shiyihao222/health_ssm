@@ -116,7 +116,8 @@ public class JkPingguController {
         model.addAttribute("pageNum", pageNum);
         // 回显筛选条件，编辑页的“返回”和提交后的跳转都要带上
         model.addAttribute("name", name == null ? "" : name);
-        // 医生下拉列表
+        // 用户、医生下拉列表
+        model.addAttribute("userList", userService.getAllUser());
         model.addAttribute("doctorList", doctorService.getAllDoctor());
         return "aJKPinggu_edit";
     }
@@ -155,9 +156,10 @@ public class JkPingguController {
             return "redirect:" + listUrl(pageNum, name);
         }
 
-        // 编辑页用户编号只读，所属用户沿用数据库原值，不允许通过表单修改
+        // 编辑页可以选择所属用户和诊断医生
+        Integer uid = pinggu.getUser() == null ? null : pinggu.getUser().getUid();
         Integer dId = pinggu.getDoctor() == null ? null : pinggu.getDoctor().getD_id();
-        String error = validate(old.getUid() == null ? null : String.valueOf(old.getUid()),
+        String error = validate(uid == null ? null : String.valueOf(uid),
                 dId == null ? null : String.valueOf(dId),
                 pinggu.getPhysical_state(), pinggu.getDiagnostic_report(), pinggu.getAnalyse());
 
@@ -168,7 +170,7 @@ public class JkPingguController {
             return "redirect:" + editUrl(pinggu.getId(), pageNum, name);
         }
 
-        pinggu.setUid(old.getUid());
+        pinggu.setUid(uid);
         pinggu.setD_id(dId);
         // 去掉首尾空格再保存
         pinggu.setPhysical_state(pinggu.getPhysical_state().trim());
