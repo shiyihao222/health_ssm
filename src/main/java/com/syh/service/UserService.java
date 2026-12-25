@@ -1,5 +1,6 @@
 package com.syh.service;
 
+import com.github.pagehelper.PageInfo;
 import com.syh.pojo.User;
 
 import java.util.List;
@@ -47,4 +48,12 @@ public interface UserService {
 
     // 根据账号查询用户（注册时的账号重复验证用），查不到返回 null
     User getUserByAcc(String account);
+
+    // ==================== 用户管理（分页/条件查询） ====================
+
+    // 分页查询（不带条件）
+    PageInfo<User> getUserPage(int pageNum, int pageSize);
+
+    // 分页条件查询：keyword 为用户编号（精确）、账号或姓名（模糊），传 null 或空串查询全部
+    PageInfo<User> getUserPage(int pageNum, int pageSize, String keyword);
 }

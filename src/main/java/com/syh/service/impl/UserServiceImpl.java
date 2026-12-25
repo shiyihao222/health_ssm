@@ -1,5 +1,7 @@
 package com.syh.service.impl;
 
+import com.github.pagehelper.PageHelper;
+import com.github.pagehelper.PageInfo;
 import com.syh.dao.UserMapper;
 import com.syh.pojo.User;
 import com.syh.service.UserService;
@@ -125,6 +127,29 @@ public class UserServiceImpl implements UserService {
             return null;
         }
         return userMapper.getUserByAcc(account.trim());
+    }
+
+    // ==================== 用户管理（分页/条件查询） ====================
+
+    @Override
+    public PageInfo<User> getUserPage(int pageNum, int pageSize) {
+        return getUserPage(pageNum, pageSize, null);
+    }
+
+    @Override
+    public PageInfo<User> getUserPage(int pageNum, int pageSize, String keyword) {
+        // 页码、每页条数做兜底处理，避免非法参数
+        if (pageNum < 1) {
+            pageNum = 1;
+        }
+        if (pageSize < 1) {
+            pageSize = 5;
+        }
+        // 分页插件：先设置分页参数，再执行查询（查询语句中会拼接筛选条件）
+        PageHelper.startPage(pageNum, pageSize);
+        String condition = (keyword == null || keyword.trim().isEmpty()) ? null : keyword.trim();
+        List<User> list = userMapper.selectPage(condition);
+        return new PageInfo<>(list);
     }
 
     /**

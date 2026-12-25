@@ -5,6 +5,7 @@ import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Many;
 import org.apache.ibatis.annotations.Options;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Result;
 import org.apache.ibatis.annotations.ResultMap;
 import org.apache.ibatis.annotations.Results;
@@ -162,4 +163,25 @@ public interface UserMapper {
             "FROM user WHERE account = #{account}")
     @ResultMap("userBaseMap")
     User getUserByAcc(String account);
+
+    // ==================== 用户管理（分页/条件查询） ====================
+
+    /**
+     * 分页/条件查询用户。
+     * keyword 为空表示查询全部；不为空时按用户编号精确匹配，或账号/姓名模糊匹配。
+     * order by：创建时间倒序，uid 倒序用于同一时间的稳定排序。
+     */
+    @Select({"<script>",
+            "SELECT uid, addtime, account, pwd, name, gender, age, phone, email, id_card, photo FROM user",
+            "<where>",
+            "<if test=\"keyword != null and keyword != ''\">",
+            "AND (CAST(uid AS CHAR) = #{keyword}",
+            "OR account LIKE CONCAT('%', #{keyword}, '%')",
+            "OR name LIKE CONCAT('%', #{keyword}, '%'))",
+            "</if>",
+            "</where>",
+            "ORDER BY addtime DESC, uid DESC",
+            "</script>"})
+    @ResultMap("userBaseMap")
+    List<User> selectPage(@Param("keyword") String keyword);
 }

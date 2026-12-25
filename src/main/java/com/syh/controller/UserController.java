@@ -2,16 +2,22 @@ package com.syh.controller;
 
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
+import com.github.pagehelper.PageInfo;
 import com.syh.pojo.User;
 import com.syh.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import org.apache.commons.io.FileUtils;
 
@@ -34,6 +40,9 @@ import java.util.UUID;
 @Controller
 @RequestMapping("/user")
 public class UserController {
+
+    // 用户管理列表每页显示 5 条
+    private static final int PAGE_SIZE = 5;
 
     // 允许上传的头像后缀
     private static final List<String> PHOTO_EXT =
@@ -214,6 +223,381 @@ public class UserController {
         result.put("success", true);
         result.put("msg", "注册成功");
         return result.toJSONString();
+    }
+
+    // ==================== 用户管理（管理员端） ====================
+
+    /**
+     * 分页查询用户（不带条件）。
+     */
+    @GetMapping("/getUserPage/{pageNum}.do")
+    public String getUserPage(@PathVariable Integer pageNum, Model model) {
+        return loadList(pageNum, null, model);
+    }
+
+    /**
+     * 分页查询用户（带条件）。
+     * keyword 可以是用户编号（精确）、账号或姓名（模糊）。
+     */
+    @GetMapping("/getUserPage/{pageNum}/{keyword}.do")
+    public String getUserPageByKeyword(@PathVariable Integer pageNum,
+                                       @PathVariable String keyword,
+                                       Model model) {
+        return loadList(pageNum, keyword, model);
+    }
+
+    // 分页查询公共处理：查询数据、回显查询条件
+    private String loadList(Integer pageNum, String keyword, Model model) {
+        PageInfo<User> page = userService.getUserPage(pageNum, PAGE_SIZE, keyword);
+        model.addAttribute("page", page);
+        model.addAttribute("keyword", keyword == null ? "" : keyword);
+        return "aUser_list";
+    }
+
+    /**
+     * 根据用户编号查询用户，跳转到编辑页面。
+     * pageNum 是列表当前页码，编辑完成后用它回到原页。
+     */
+    @GetMapping("/getUserById/{uid}/{pageNum}.do")
+    public String getUserById(@PathVariable Integer uid,
+                              @PathVariable Integer pageNum,
+                              Model model) {
+        return loadEdit(uid, pageNum, null, model);
+    }
+
+    // 带查询条件跳编辑页，编辑完成后回到带条件的列表
+    @GetMapping("/getUserById/{uid}/{pageNum}/{keyword}.do")
+    public String getUserByIdWithKeyword(@PathVariable Integer uid,
+                                         @PathVariable Integer pageNum,
+                                         @PathVariable String keyword,
+                                         Model model) {
+        return loadEdit(uid, pageNum, keyword, model);
+    }
+
+    private String loadEdit(Integer uid, Integer pageNum, String keyword, Model model) {
+        User user = (uid == null || uid <= 0) ? null : userService.getUserById(uid.longValue());
+        if (user == null) {
+            return "redirect:" + listUrl(pageNum, keyword);
+        }
+        model.addAttribute("user", user);
+        model.addAttribute("pageNum", pageNum);
+        // 回显查询条件，编辑页的“返回”和提交后的跳转都要带上
+        model.addAttribute("keyword", keyword == null ? "" : keyword);
+        return "aUser_edit";
+    }
+
+    /**
+     * 接收“添加用户”模态框的 AJAX 请求（multipart/form-data），返回 JSON。
+     */
+    @PostMapping(value = "/addUser.do", produces = "application/json;charset=UTF-8")
+    @ResponseBody
+    public String addUser(User user,
+                          @RequestParam(value = "id_card", required = false) String idCard,
+                          @RequestParam(value = "photofile", required = false) MultipartFile photofile,
+                          HttpServletRequest request) {
+        JSONObject result = new JSONObject();
+
+        // 表单里身份证的 name 是 id_card，与实体属性 idCard 不同名，手动补上
+        user.setIdCard(idCard);
+        normalizeUser(user);
+
+        // 1.先做业务校验，校验失败不必上传文件
+        String error = validateUserInfo(user, null);
+        if (error != null) {
+            result.put("success", false);
+            result.put("msg", error);
+            return result.toJSONString();
+        }
+
+        // 2.添加用户必须上传头像
+        if (photofile == null || photofile.isEmpty()) {
+            result.put("success", false);
+            result.put("msg", "请选择头像图片");
+            return result.toJSONString();
+        }
+        PhotoUpload upload = savePhoto(photofile, request);
+        if (upload.error != null) {
+            result.put("success", false);
+            result.put("msg", upload.error);
+            return result.toJSONString();
+        }
+        user.setPhoto(upload.path);
+
+        // 3.写入数据库（只插入非空字段，addtime 由数据库自动生成）
+        boolean success = userService.addUserSelective(user);
+        if (!success) {
+            deletePhoto(upload);
+            result.put("success", false);
+            result.put("msg", "添加失败，请稍后重试");
+            return result.toJSONString();
+        }
+
+        result.put("success", true);
+        result.put("msg", "添加成功");
+        return result.toJSONString();
+    }
+
+    /**
+     * 接收编辑请求（普通表单 POST + multipart/form-data）。
+     * 表单里有文件上传，multipart 请求在过滤器阶段取不到 _method，
+     * 所以这里直接用 POST 接收，成功后重定向回列表页。
+     */
+    @PostMapping("/updateUser/{pageNum}.do")
+    public String updateUser(User user,
+                             @RequestParam(value = "id_card", required = false) String idCard,
+                             @RequestParam(value = "photofile", required = false) MultipartFile photofile,
+                             @PathVariable Integer pageNum,
+                             RedirectAttributes redirectAttributes,
+                             HttpServletRequest request) {
+        user.setIdCard(idCard);
+        return doUpdate(user, photofile, pageNum, null, redirectAttributes, request);
+    }
+
+    // 带查询条件的编辑提交
+    @PostMapping("/updateUser/{pageNum}/{keyword}.do")
+    public String updateUserWithKeyword(User user,
+                                        @RequestParam(value = "id_card", required = false) String idCard,
+                                        @RequestParam(value = "photofile", required = false) MultipartFile photofile,
+                                        @PathVariable Integer pageNum,
+                                        @PathVariable String keyword,
+                                        RedirectAttributes redirectAttributes,
+                                        HttpServletRequest request) {
+        user.setIdCard(idCard);
+        return doUpdate(user, photofile, pageNum, keyword, redirectAttributes, request);
+    }
+
+    private String doUpdate(User user, MultipartFile photofile, Integer pageNum, String keyword,
+                            RedirectAttributes redirectAttributes, HttpServletRequest request) {
+        // 业务判断：必须能确定要修改哪个用户
+        if (user == null || user.getUid() == null || user.getUid() <= 0) {
+            redirectAttributes.addFlashAttribute("msg", "用户编号不能为空");
+            return "redirect:" + listUrl(pageNum, keyword);
+        }
+
+        normalizeUser(user);
+        String error = validateUserInfo(user, user.getUid());
+        if (error != null) {
+            redirectAttributes.addFlashAttribute("msg", error);
+            return "redirect:" + editUrl(user.getUid(), pageNum, keyword);
+        }
+
+        // 没有重新选择图片时保留原头像（photo 传 null，动态 SQL 不会更新该列）
+        user.setPhoto(null);
+        PhotoUpload upload = null;
+        if (photofile != null && !photofile.isEmpty()) {
+            upload = savePhoto(photofile, request);
+            if (upload.error != null) {
+                redirectAttributes.addFlashAttribute("msg", upload.error);
+                return "redirect:" + editUrl(user.getUid(), pageNum, keyword);
+            }
+            user.setPhoto(upload.path);
+        }
+
+        boolean flag = userService.updateUserSelective(user);
+        if (!flag) {
+            deletePhoto(upload);
+            redirectAttributes.addFlashAttribute("msg", "修改失败，请检查数据后重试");
+            return "redirect:" + editUrl(user.getUid(), pageNum, keyword);
+        }
+        // 转：回到原来的那一页，并保留查询条件
+        return "redirect:" + listUrl(pageNum, keyword);
+    }
+
+    /**
+     * 删除用户（AJAX 异步请求），返回 JSON 给页面判断。
+     * 浏览器 AJAX 发 POST + _method=DELETE，由 HiddenHttpMethodFilter 转成 DELETE。
+     */
+    @DeleteMapping(value = "/delUser.do", produces = "application/json;charset=UTF-8")
+    @ResponseBody
+    public String delUser(@RequestParam("uid") Integer uid) {
+        JSONObject result = new JSONObject();
+        boolean success;
+        String msg;
+        try {
+            success = uid != null && userService.delUser(uid.longValue());
+            msg = success ? "删除成功" : "删除失败，该用户不存在";
+        } catch (DataIntegrityViolationException e) {
+            // jk_pinggu 表有外键引用 user，存在关联健康评估时数据库会拒绝删除
+            success = false;
+            msg = "删除失败，该用户存在关联的健康评估记录";
+        }
+        result.put("success", success);
+        result.put("msg", msg);
+        return result.toJSONString();
+    }
+
+    // 去掉首尾空格，身份证统一转大写
+    private void normalizeUser(User user) {
+        if (user == null) {
+            return;
+        }
+        if (user.getAccount() != null) user.setAccount(user.getAccount().trim());
+        if (user.getPwd() != null) user.setPwd(user.getPwd().trim());
+        if (user.getName() != null) user.setName(user.getName().trim());
+        if (user.getGender() != null) user.setGender(user.getGender().trim());
+        if (user.getPhone() != null) user.setPhone(user.getPhone().trim());
+        if (user.getEmail() != null) user.setEmail(user.getEmail().trim());
+        if (user.getIdCard() != null) user.setIdCard(user.getIdCard().trim().toUpperCase());
+    }
+
+    /**
+     * 用户信息的业务校验：非空 + 长度 + 格式 + 账号唯一。
+     * excludeUid 为编辑时的当前用户编号（账号重复校验时排除自己），新增时传 null。
+     * 返回 null 表示校验通过，否则返回提示文字。
+     */
+    private String validateUserInfo(User user, Integer excludeUid) {
+        if (user == null) {
+            return "用户信息不能为空";
+        }
+        if (isBlank(user.getAccount())) {
+            return "注册账号不能为空";
+        }
+        if (user.getAccount().length() < 6) {
+            return "注册账号不得低于 6 位";
+        }
+        User existing = userService.getUserByAcc(user.getAccount());
+        if (existing != null && (excludeUid == null || !excludeUid.equals(existing.getUid()))) {
+            return "该账号已注册，请更换账号";
+        }
+        if (isBlank(user.getPwd())) {
+            return "注册密码不能为空";
+        }
+        if (user.getPwd().length() < 6) {
+            return "注册密码不得低于 6 位";
+        }
+        if (isBlank(user.getName()) || !user.getName().matches("^[\\u4e00-\\u9fa5]{2,}$")) {
+            return "姓名至少 2 个汉字";
+        }
+        if (isBlank(user.getGender()) || !("男".equals(user.getGender()) || "女".equals(user.getGender()))) {
+            return "请选择性别";
+        }
+        if (user.getAge() == null || user.getAge() < 0 || user.getAge() > 150) {
+            return "年龄不得低于 0 岁且不得超过 150 岁";
+        }
+        if (isBlank(user.getPhone()) || !user.getPhone().matches("^1[3-9]\\d{9}$")) {
+            return "请输入正确的 11 位手机号码";
+        }
+        if (isBlank(user.getEmail())
+                || !user.getEmail().matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+            return "请输入正确的邮箱地址";
+        }
+        if (isBlank(user.getIdCard()) || !isValidIdCard(user.getIdCard())) {
+            return "身份证号不合规，请检查后重新输入";
+        }
+        return null;
+    }
+
+    // 18 位身份证校验：格式 + 出生日期 + 最后一位校验码（GB 11643-1999）
+    private boolean isValidIdCard(String idCard) {
+        if (!idCard.matches("^\\d{17}[\\dXx]$")) {
+            return false;
+        }
+        String birthday = idCard.substring(6, 14);
+        try {
+            java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyyMMdd");
+            sdf.setLenient(false);
+            sdf.parse(birthday);
+        } catch (java.text.ParseException e) {
+            return false;
+        }
+        int[] weight = {7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2};
+        char[] checkCode = {'1', '0', 'X', '9', '8', '7', '6', '5', '4', '3', '2'};
+        int sum = 0;
+        for (int i = 0; i < 17; i++) {
+            sum += (idCard.charAt(i) - '0') * weight[i];
+        }
+        return checkCode[sum % 11] == Character.toUpperCase(idCard.charAt(17));
+    }
+
+    // 判断字符串是否为空（null 或只有空白字符）
+    private boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
+    }
+
+    // 列表地址：无查询条件时不拼接 keyword 路径
+    private String listUrl(Integer pageNum, String keyword) {
+        return "/user/getUserPage/" + pageNum + pathKeyword(keyword) + ".do";
+    }
+
+    // 编辑页地址：同样保留查询条件
+    private String editUrl(Integer uid, Integer pageNum, String keyword) {
+        return "/user/getUserById/" + uid + "/" + pageNum + pathKeyword(keyword) + ".do";
+    }
+
+    // 把查询条件编码成路径片段（中文需要 URL 编码，空格用 %20 而不是 +）
+    private String pathKeyword(String keyword) {
+        if (isBlank(keyword)) {
+            return "";
+        }
+        try {
+            return "/" + java.net.URLEncoder.encode(keyword.trim(), "UTF-8").replace("+", "%20");
+        } catch (java.io.UnsupportedEncodingException e) {
+            return "";
+        }
+    }
+
+    // ==================== 用户管理：头像上传 ====================
+
+    // 上传结果：成功时 path/target/localCopy 有值，失败时 error 有值
+    private static class PhotoUpload {
+        String path;
+        File target;
+        File localCopy;
+        String error;
+    }
+
+    /**
+     * 校验并保存上传的头像：保存到 webapp/upload，同时在项目源码目录留一份副本。
+     */
+    private PhotoUpload savePhoto(MultipartFile photofile, HttpServletRequest request) {
+        PhotoUpload result = new PhotoUpload();
+        if (photofile == null || photofile.isEmpty()) {
+            result.error = "请选择头像图片";
+            return result;
+        }
+        String originalName = photofile.getOriginalFilename();
+        String ext = "";
+        if (originalName != null && originalName.lastIndexOf('.') > -1) {
+            ext = originalName.substring(originalName.lastIndexOf('.')).toLowerCase();
+        }
+        if (!PHOTO_EXT.contains(ext)) {
+            result.error = "头像只支持 jpg、jpeg、png、gif、bmp、webp 格式";
+            return result;
+        }
+        String uploadPath = request.getServletContext().getRealPath(UPLOAD_DIR);
+        if (uploadPath == null) {
+            result.error = "上传目录不可用，请检查服务器部署方式";
+            return result;
+        }
+        File dir = new File(uploadPath);
+        if (!dir.exists() && !dir.mkdirs()) {
+            result.error = "上传目录创建失败，请联系管理员";
+            return result;
+        }
+        String fileName = UUID.randomUUID().toString().replace("-", "") + ext;
+        File target = new File(dir, fileName);
+        try {
+            photofile.transferTo(target);
+            result.path = UPLOAD_DIR + "/" + fileName;
+            result.target = target;
+            result.localCopy = copyToLocalProject(target, fileName, uploadPath);
+        } catch (Exception e) {
+            result.error = "头像上传失败，请重试";
+        }
+        return result;
+    }
+
+    // 注册/修改失败时删除刚上传的头像，避免留下垃圾文件
+    private void deletePhoto(PhotoUpload upload) {
+        if (upload == null) {
+            return;
+        }
+        if (upload.target != null) {
+            upload.target.delete();
+        }
+        if (upload.localCopy != null) {
+            upload.localCopy.delete();
+        }
     }
 
     // ==================== 本地项目文件夹副本 ====================

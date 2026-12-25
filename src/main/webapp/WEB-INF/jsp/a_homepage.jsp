@@ -68,7 +68,7 @@
     <div id="side-nav">
         <ul id="nav">
             <li>
-                <a _href="">
+                <a _href="/user/getUserPage/1.do">
                     <%--<i class="iconfont">&#59095;</i>--%>
                     <i class="iconfont layui-icon">&#xe770;</i>
                     <cite>用户管理</cite>

@@ -1,4 +1,17 @@
-<%@ page contentType="text/html;charset=UTF-8" language="java"%>
+<%@ page contentType="text/html;charset=UTF-8" language="java" isELIgnored="false" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
+<%
+    // 查询条件（用户编号/账号/姓名）：生成 URL 路径片段，供翻页、编辑、删除后的跳转复用
+    Object userKeywordAttr = request.getAttribute("keyword");
+    String userKeyword = (userKeywordAttr == null) ? "" : userKeywordAttr.toString().trim();
+    String userKeywordPath = "";
+    if (!userKeyword.isEmpty()) {
+        userKeywordPath = "/" + java.net.URLEncoder.encode(userKeyword, "UTF-8").replace("+", "%20");
+    }
+    request.setAttribute("keywordPath", userKeywordPath);
+%>
 
 <html>
 <head>
@@ -10,9 +23,10 @@
 
     <link rel="icon" href="/images/favicon.ico" sizes="32x32" />
     <link rel="stylesheet" href="/css/font.css">
+    <link rel="stylesheet" href="/layui/css/layui.css">
     <link rel="stylesheet" href="/css/xadmin.css">
     <script type="text/javascript" src="/js/jquery-1.3.2.min.js"></script>
-    <script src="/lib/layui/layui.js"></script>
+    <script src="/layui/layui.js"></script>
     <script type="text/javascript" src="/js/xadmin.js"></script>
     <script src="/layui_exts/excel.js"></script>
     <style>
@@ -112,15 +126,19 @@
 </div>
 <div class="x-body">
     <div class="layui-row">
-        <form class="layui-form layui-col-md12 x-so" >
-            <input class="layui-input" type="text" placeholder="请输入用户ID" name="uid" id="uid" value="">
+        <form class="layui-form layui-col-md12 x-so" id="searchForm">
+            <input class="layui-input" type="text" placeholder="请输入用户ID" name="uid" id="uid"
+                   value="<c:out value='${keyword}'/>">
             <button class="layui-btn"  lay-submit="" lay-filter="search"><i class="layui-icon">&#xe615;</i></button>
         </form>
     </div>
+    <%-- 保存当前查询条件和页码，供翻页/编辑/删除使用 --%>
+    <input type="hidden" id="currentKeyword" value="<c:out value='${keyword}'/>"/>
+    <input type="hidden" id="currentPage" value="${page.pageNum}"/>
 
     <xblock>
         <button id="addAppartusBtn" class="layui-btn layui-btn-normal"> <i class="layui-icon">&#xe654;</i>添加</button>
-        <span class="x-right" style="line-height:40px">共有数据： 条</span>
+        <span class="x-right" style="line-height:40px">共有数据： ${page.total} 条，本页显示 ${fn:length(page.list)} 条</span>
     </xblock>
 
     <%--表格数据--%>
@@ -141,28 +159,34 @@
         </tr>
         </thead>
         <tbody>
-        
+        <c:forEach items="${page.list}" var="u">
             <tr>
-                <td class="id"></td>
-                <td></td>
-                <td></td>
-                <td></td>
-                <td></td>
-                <td></td>
-                <td></td>
-                <td></td>
-                <td></td>
-                <td></td>
+                <td class="id">${u.uid}</td>
+                <td><fmt:formatDate value="${u.addtime}" pattern="yyyy-MM-dd HH:mm:ss"/></td>
+                <td><c:out value="${u.account}"/></td>
+                <td><c:out value="${u.name}"/></td>
+                <td><c:out value="${u.pwd}"/></td>
+                <td><c:out value="${u.gender}"/></td>
+                <td>${u.age}</td>
+                <td><c:out value="${u.idCard}"/></td>
+                <td><c:out value="${u.phone}"/></td>
+                <td><c:out value="${u.email}"/></td>
                 <td class="td-manage">
-                    <a title="编辑" class="updateEdit">
-                        <i class="layui-icon"></i>
+                    <a title="编辑" class="updateEdit" href="javascript:;"
+                       data-id="${u.uid}" data-page="${page.pageNum}">
+                        <i class="layui-icon">&#xe642;</i>
                     </a>
-                    <a title="删除">
-                        <i class="layui-icon"></i>
+                    <a title="删除" class="deleteUser" href="javascript:;" data-id="${u.uid}">
+                        <i class="layui-icon">&#xe640;</i>
                     </a>
                 </td>
             </tr>
-        
+        </c:forEach>
+        <c:if test="${empty page.list}">
+            <tr>
+                <td colspan="11">暂无数据</td>
+            </tr>
+        </c:if>
         </tbody>
     </table>
 
@@ -180,14 +204,14 @@
                 <div class="layui-form-item">
                     <label class="layui-form-label">用户姓名：</label>
                     <div class="layui-input-block">
-                        <input type="text" name="name" class="layui-input" placeholder="请输入用户姓名">
+                        <input type="text" name="name" id="name" class="layui-input" placeholder="请输入用户姓名">
                     </div>
                 </div>
 
                 <div class="layui-form-item">
                     <label class="layui-form-label">用户密码：</label>
                     <div class="layui-input-block">
-                        <input type="text" name="pwd" class="layui-input" placeholder="请输入用户密码">
+                        <input type="text" name="pwd" id="pwd" class="layui-input" placeholder="请输入用户密码">
                     </div>
                 </div>
 
@@ -202,35 +226,35 @@
                 <div class="layui-form-item">
                     <label class="layui-form-label">用户年龄：</label>
                     <div class="layui-input-block">
-                        <input type="number" name="age" class="layui-input" placeholder="请输入用户年龄">
+                        <input type="number" name="age" id="age" class="layui-input" placeholder="请输入用户年龄">
                     </div>
                 </div>
 
                 <div class="layui-form-item">
                     <label class="layui-form-label">身份证号：</label>
                     <div class="layui-input-block">
-                        <input type="text" name="id_card" class="layui-input" placeholder="请输入用户身份证号">
+                        <input type="text" name="id_card" id="id_card" maxlength="18" class="layui-input" placeholder="请输入用户身份证号">
                     </div>
                 </div>
 
                 <div class="layui-form-item">
                     <label class="layui-form-label">联系方式：</label>
                     <div class="layui-input-block">
-                        <input type="number" name="phone" class="layui-input" placeholder="请输入用户联系方式">
+                        <input type="number" name="phone" id="phone" class="layui-input" placeholder="请输入用户联系方式">
                     </div>
                 </div>
 
                 <div class="layui-form-item">
                     <label class="layui-form-label">电子邮箱：</label>
                     <div class="layui-input-block">
-                        <input type="text" name="email" class="layui-input" placeholder="请输入用户电子邮箱">
+                        <input type="text" name="email" id="email" class="layui-input" placeholder="请输入用户电子邮箱">
                     </div>
                 </div>
 
                 <div class="layui-form-item">
                     <label class="layui-form-label">个人照片：</label>
                     <div class="layui-input-block">
-                        <input type="file" name="photofile" id="photofile" class="layui-input" autocomplete="off" multiple>
+                        <input type="file" name="photofile" id="photofile" accept="image/*" class="layui-input" autocomplete="off">
                     </div>
                 </div>
 
@@ -252,21 +276,290 @@
     </div>
     <div class="page-bar" id="pg_div">
         <ul class="page-num-ul">
-            <li class="pg-li">共条记录&nbsp;&nbsp;/页
+            <li class="pg-li">共 ${page.total} 条记录&nbsp;&nbsp;第 ${page.pageNum}/${page.pages} 页
 
-                    <a class="pg_a">首页</a>
-                    <a class="pg_a">上一页</a>
+                    <a class="pg_a" href="${pageContext.request.contextPath}/user/getUserPage/1${keywordPath}.do">首页</a>
+                    <a class="pg_a" href="${pageContext.request.contextPath}/user/getUserPage/${page.prePage}${keywordPath}.do">上一页</a>
 
-                    <a class="pg_a">下一页</a>
-                    <a class="pg_a">最后一页</a>
-                
+                    <a class="pg_a" href="${pageContext.request.contextPath}/user/getUserPage/${page.nextPage}${keywordPath}.do">下一页</a>
+                    <a class="pg_a" href="${pageContext.request.contextPath}/user/getUserPage/${page.pages}${keywordPath}.do">最后一页</a>
+
             </li>
         </ul>
         <ul class="page-go-form"><label>跳转至</label>
             <input type="text" name="inputPage" id="inputPage" class="page-key" />页
-            <button type="button" class="page-btn">GO</button>
+            <button type="button" class="page-btn" id="goPageBtn">GO</button>
         </ul>
     </div>
 </div>
+<script>
+    // 项目上下文路径（部署在 ROOT 时为空字符串）
+    var contextPath = '${pageContext.request.contextPath}';
+    // 当前打开的 layui layer 对象和索引
+    var currentLayer = null;
+    var currentIndex = null;
+    // 防止重复点击“提交”导致插入多条记录
+    var submitting = false;
+
+    // ===== 查询条件相关（翻页、编辑、删除都要带上条件） =====
+    function currentKeyword() {
+        return $.trim($('#currentKeyword').val());
+    }
+
+    // 条件对应的路径片段：有条件时返回 “/编码后的条件”，否则返回空串
+    function keywordPath() {
+        var keyword = currentKeyword();
+        return keyword ? '/' + encodeURIComponent(keyword) : '';
+    }
+
+    // 拼接分页列表地址（带查询条件）
+    function listUrl(pageNum) {
+        return contextPath + '/user/getUserPage/' + pageNum + keywordPath() + '.do';
+    }
+
+    $(function () {
+        // 1. 编辑：确认后带着查询条件跳到编辑页
+        // 注意：页面用的是 jQuery 1.3.2，不支持 $(document).on(...) 和 .data() 读 data-*，
+        // 所以直接给已有的行元素绑定 click，并用 attr 取值。
+        $('.updateEdit').click(function () {
+            editUser($(this).attr('data-id'), $(this).attr('data-page'));
+        });
+
+        // 2. 删除：确认后用 AJAX 删除，删除后仍停留在当前查询结果页
+        $('.deleteUser').click(function () {
+            deleteUser($(this).attr('data-id'));
+        });
+
+        // 3. 添加表单提交：先校验，再通过 AJAX 提交到控制器
+        $('#addPatientForm').submit(function () {
+            submitAdd();
+            return false;
+        });
+
+        // 4. 页码跳转：点击 GO 或在输入框按回车
+        var totalPages = ${page.pages};
+        $('#goPageBtn').click(function () {
+            goToPage(totalPages);
+        });
+        $('#inputPage').keydown(function (event) {
+            if (event.keyCode === 13) {
+                goToPage(totalPages);
+            }
+        });
+    });
+
+    // ===== 添加用户 =====
+    layui.use(['layer', 'form'], function () {
+        var layer = layui.layer;
+        var form = layui.form;
+
+        // 条件查询：按用户编号/账号/姓名筛选，返回第 1 页
+        form.on('submit(search)', function () {
+            var keyword = $.trim($('#uid').val());
+            window.location.href = contextPath + '/user/getUserPage/1'
+                + (keyword ? '/' + encodeURIComponent(keyword) : '') + '.do';
+            return false;
+        });
+
+        // 点击“添加”按钮：弹出添加模态框
+        $('#addAppartusBtn').click(function () {
+            if (currentIndex !== null) {
+                return; // 已经打开，避免重复弹层
+            }
+            // 创建时间由数据库在保存时自动生成，这里只做展示
+            $('#AddTime').val(nowText());
+
+            currentLayer = layer;
+            currentIndex = layer.open({
+                type: 1,                    // 弹框层级：1 表示页面层
+                title: '添加用户',            // 标题
+                area: ['500px', '640px'],   // 模态框大小
+                content: $('#addModal'),    // 模态框文本内容
+                // 关闭弹层后把模态框重新隐藏，避免表单残留在页面上
+                end: function () {
+                    $('#addModal').hide();
+                    $('#addPatientForm')[0].reset();
+                    form.render('radio');
+                    currentLayer = null;
+                    currentIndex = null;
+                }
+            });
+            // layui 会隐藏原生单选框并渲染自定义样式，这里渲染一次让性别单选框显示出来
+            form.render('radio');
+        });
+    });
+
+    // 当前时间文本，用于模态框里的“创建时间”展示
+    function nowText() {
+        var now = new Date();
+        var pad = function (n) {
+            return n < 10 ? '0' + n : '' + n;
+        };
+        return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate())
+            + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+    }
+
+    // 18 位身份证校验：格式 + 出生日期 + 校验码
+    function isValidIdCard(v) {
+        v = $.trim(v).toUpperCase();
+        if (!/^\d{17}[\dX]$/.test(v)) {
+            return false;
+        }
+        var y = parseInt(v.substr(6, 4), 10);
+        var m = parseInt(v.substr(10, 2), 10);
+        var d = parseInt(v.substr(12, 2), 10);
+        var dt = new Date(y, m - 1, d);
+        if (y < 1900 || dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) {
+            return false;
+        }
+        var weight = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2];
+        var checkCode = ['1', '0', 'X', '9', '8', '7', '6', '5', '4', '3', '2'];
+        var sum = 0;
+        for (var i = 0; i < 17; i++) {
+            sum += parseInt(v.charAt(i), 10) * weight[i];
+        }
+        return checkCode[sum % 11] === v.charAt(17);
+    }
+
+    // 提交添加：非空/格式校验 + AJAX（含文件上传）
+    function submitAdd() {
+        if (submitting) {
+            return;
+        }
+        var account = $.trim($('#account').val());
+        var name = $.trim($('#name').val());
+        var pwd = $.trim($('#pwd').val());
+        var gender = $('input[name="gender"]:checked').val();
+        var age = $.trim($('#age').val());
+        var idCard = $.trim($('#id_card').val());
+        var phone = $.trim($('#phone').val());
+        var email = $.trim($('#email').val());
+        var fileInput = document.getElementById('photofile');
+        var file = fileInput.files && fileInput.files[0];
+
+        if (!account) { alert('请输入用户账号'); return; }
+        if (account.length < 6) { alert('注册账号不得低于 6 位'); return; }
+        if (!name) { alert('请输入用户姓名'); return; }
+        if (!/^[\u4e00-\u9fa5]{2,}$/.test(name)) { alert('姓名至少 2 个汉字'); return; }
+        if (!pwd) { alert('请输入用户密码'); return; }
+        if (pwd.length < 6) { alert('注册密码不得低于 6 位'); return; }
+        if (!gender) { alert('请选择用户性别'); return; }
+        if (!age) { alert('请输入用户年龄'); return; }
+        if (!/^\d+$/.test(age) || parseInt(age, 10) < 0 || parseInt(age, 10) > 150) {
+            alert('年龄不得低于 0 岁且不得超过 150 岁'); return;
+        }
+        if (!idCard) { alert('请输入身份证号'); return; }
+        if (!isValidIdCard(idCard)) { alert('身份证号不合规，请检查后重新输入'); return; }
+        if (!phone) { alert('请输入联系方式'); return; }
+        if (!/^1[3-9]\d{9}$/.test(phone)) { alert('请输入正确的 11 位手机号码'); return; }
+        if (!email) { alert('请输入电子邮箱'); return; }
+        if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)) {
+            alert('请输入正确的邮箱地址'); return;
+        }
+        if (!file) { alert('请选择个人照片'); return; }
+        if (!/^image\//.test(file.type)) { alert('请选择图片文件'); return; }
+        if (file.size > 5 * 1024 * 1024) { alert('头像图片不能超过 5MB'); return; }
+
+        submitting = true;
+        var formData = new FormData(document.getElementById('addPatientForm'));
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', contextPath + '/user/addUser.do', true);
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4) {
+                return;
+            }
+            submitting = false;
+            if (xhr.status !== 200) {
+                alert('添加失败，请检查网络后重试');
+                return;
+            }
+            var result;
+            try {
+                result = JSON.parse(xhr.responseText);
+            } catch (e) {
+                alert('添加失败，请稍后重试');
+                return;
+            }
+            if (result.success) {
+                if (currentLayer && currentIndex !== null) {
+                    currentLayer.close(currentIndex);
+                }
+                alert('添加成功');
+                // 回到第 1 页，并保留当前的查询条件
+                window.location.href = listUrl(1);
+            } else {
+                alert(result.msg || '添加失败');
+            }
+        };
+        xhr.send(formData);
+    }
+
+    // 跳转到指定页码，并校验页码范围
+    function goToPage(totalPages) {
+        var value = $.trim($('#inputPage').val());
+        if (!/^\d+$/.test(value)) {
+            alert('请输入正确的页码');
+            return;
+        }
+        if (totalPages < 1) {
+            alert('暂无数据');
+            return;
+        }
+        var pageNum = parseInt(value, 10);
+        if (pageNum < 1 || pageNum > totalPages) {
+            alert('页码必须在 1-' + totalPages + ' 之间');
+            return;
+        }
+        window.location.href = listUrl(pageNum);
+    }
+
+    // 点击编辑：先弹出确认框，确定后发送根据id查询的请求（带查询条件）
+    function editUser(uid, pageNum) {
+        layui.use(['layer'], function () {
+            var layer = layui.layer;
+            layer.confirm('是否确认编辑id为' + uid + '的用户?', {
+                title: '提示',
+                btn: ['确定', '取消']
+            }, function (index) {
+                layer.close(index);
+                window.location.href = contextPath + '/user/getUserById/'
+                    + uid + '/' + pageNum + keywordPath() + '.do';
+            });
+        });
+    }
+
+    // 点击删除：确认 → AJAX 删除 → 回到当前查询结果页
+    function deleteUser(uid) {
+        layui.use(['layer'], function () {
+            var layer = layui.layer;
+            layer.confirm('是否确认删除id为' + uid + '的用户?', {
+                title: '提示',
+                btn: ['确定', '取消']
+            }, function (index) {
+                layer.close(index);
+                $.ajax({
+                    url: contextPath + '/user/delUser.do',
+                    // 控制器用 @DeleteMapping 接收，浏览器 AJAX 只能发 GET/POST，
+                    // 所以发 POST 并带 _method=DELETE，由 HiddenHttpMethodFilter 转成 DELETE
+                    type: 'POST',
+                    data: {uid: uid, _method: 'DELETE'},
+                    dataType: 'json',
+                    success: function (result) {
+                        if (result.success) {
+                            alert('删除成功');
+                            // 回到当前页，查询条件不变
+                            window.location.href = listUrl($('#currentPage').val());
+                        } else {
+                            alert(result.msg || '删除失败');
+                        }
+                    },
+                    error: function () {
+                        alert('删除失败，请检查网络后重试');
+                    }
+                });
+            });
+        });
+    }
+</script>
 </body>
 </html>
