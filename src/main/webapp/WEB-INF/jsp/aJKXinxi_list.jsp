@@ -182,7 +182,7 @@
                 <td class="td-manage">
                     <a title="AI诊断" class="aiDiagnosis"
                        href="${pageContext.request.contextPath}/aiDiagnosis/${jk.id}.do">
-                        <i class="layui-icon" style="color:#1E9FFF;">&#xe63a;</i>
+                        <i class="layui-icon">&#xe63a;</i>
                     </a >
                     <a title="编辑" class="updateEdit" href="javascript:;"
                        data-id="${jk.id}" data-page="${page.pageNum}">
