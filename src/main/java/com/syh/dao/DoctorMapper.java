@@ -141,4 +141,10 @@ public interface DoctorMapper {
             "</script>"})
     @ResultMap("doctorBaseMap")
     List<Doctor> selectPage(@Param("keyword") String keyword);
+
+    // 查询全部医生（按医生编号升序），供健康评估等功能的下拉列表使用
+    @Select("SELECT d_id, addtime, d_account, d_pwd, d_name, pro_title, gender, age, phone, email, id_card, photo " +
+            "FROM doctor ORDER BY d_id ASC")
+    @ResultMap("doctorBaseMap")
+    List<Doctor> selectAll();
 }

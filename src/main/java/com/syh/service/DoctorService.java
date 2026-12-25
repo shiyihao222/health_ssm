@@ -3,6 +3,8 @@ package com.syh.service;
 import com.github.pagehelper.PageInfo;
 import com.syh.pojo.Doctor;
 
+import java.util.List;
+
 /**
  * 医生业务接口
  */
@@ -44,4 +46,7 @@ public interface DoctorService {
 
     // 分页条件查询：keyword 为医生编号（精确）、账号或姓名（模糊），传 null 或空串查询全部
     PageInfo<Doctor> getDoctorPage(int pageNum, int pageSize, String keyword);
+
+    // 查询全部医生（供健康评估等功能的下拉列表使用）
+    List<Doctor> getAllDoctor();
 }

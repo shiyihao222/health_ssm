@@ -128,6 +128,11 @@ public class DoctorServiceImpl implements DoctorService {
         return new PageInfo<>(list);
     }
 
+    @Override
+    public List<Doctor> getAllDoctor() {
+        return doctorMapper.selectAll();
+    }
+
     // 新增医生的业务判断：医生对象不为空，账号和密码必填
     private boolean isValidNewDoctor(Doctor doctor) {
         return doctor != null

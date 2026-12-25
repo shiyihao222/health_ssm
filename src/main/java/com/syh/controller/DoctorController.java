@@ -1,5 +1,6 @@
 package com.syh.controller;
 
+import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.github.pagehelper.PageInfo;
 import com.syh.pojo.Doctor;
@@ -199,6 +200,24 @@ public class DoctorController {
         result.put("success", true);
         result.put("msg", "注册成功");
         return result.toJSONString();
+    }
+
+    /**
+     * 全查医生，返回 JSON 数组给健康评估等页面的医生下拉列表使用。
+     * 只返回下拉列表需要的字段（编号、姓名），避免把密码等敏感信息传到前端。
+     */
+    @GetMapping(value = "/getAllDoctor.do", produces = "application/json;charset=UTF-8")
+    @ResponseBody
+    public String getAllDoctor() {
+        List<Doctor> doctors = doctorService.getAllDoctor();
+        JSONArray array = new JSONArray();
+        for (Doctor doctor : doctors) {
+            JSONObject item = new JSONObject();
+            item.put("d_id", doctor.getD_id());
+            item.put("d_name", doctor.getD_name());
+            array.add(item);
+        }
+        return array.toJSONString();
     }
 
     // ==================== 医生管理（管理员端） ====================

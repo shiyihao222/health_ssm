@@ -104,7 +104,7 @@
             </li>
 
             <li>
-                <a _href="">
+                <a _href="/pinggu/getJkPingguPage/1.do">
                     <i class="layui-icon">&#xe631;</i>
                     <cite>健康评估管理</cite>
                 </a >
