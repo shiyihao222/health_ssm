@@ -4,6 +4,7 @@ import com.syh.pojo.SportRecord;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Options;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Result;
 import org.apache.ibatis.annotations.ResultMap;
 import org.apache.ibatis.annotations.Results;
@@ -107,4 +108,29 @@ public interface SportRecordMapper {
             @Result(property = "user.name", column = "u_name")
     })
     List<SportRecord> selectAllWithUser();
+
+    // 根据主键查询（带所属用户信息），编辑页面需要显示用户编号/姓名
+    @Select("SELECT sr.id, sr.addtime, sr.uid AS sr_uid, sr.exercise_event, sr.exercise_duration, " +
+            "sr.exercise_content, u.uid AS u_uid, u.account AS u_account, u.name AS u_name " +
+            "FROM sport_record sr LEFT JOIN user u ON sr.uid = u.uid WHERE sr.id = #{id}")
+    @ResultMap("sportWithUserMap")
+    SportRecord selectByPrimaryKeyWithUser(Integer id);
+
+    // 分页/条件查询（带所属用户信息）
+    // keyword 为空表示查询全部；不为空时按“用户编号模糊”或“用户姓名模糊”筛选
+    // order by：创建时间倒序，id 倒序用于同一时间的稳定排序
+    @Select({"<script>",
+            "SELECT sr.id, sr.addtime, sr.uid AS sr_uid, sr.exercise_event, sr.exercise_duration,",
+            "sr.exercise_content, u.uid AS u_uid, u.account AS u_account, u.name AS u_name",
+            "FROM sport_record sr LEFT JOIN user u ON sr.uid = u.uid",
+            "<where>",
+            "<if test=\"keyword != null and keyword != ''\">",
+            "AND (CAST(sr.uid AS CHAR) LIKE CONCAT('%', #{keyword}, '%')",
+            "OR u.name LIKE CONCAT('%', #{keyword}, '%'))",
+            "</if>",
+            "</where>",
+            "ORDER BY sr.addtime DESC, sr.id DESC",
+            "</script>"})
+    @ResultMap("sportWithUserMap")
+    List<SportRecord> selectPageWithUser(@Param("keyword") String keyword);
 }

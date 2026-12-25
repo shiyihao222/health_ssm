@@ -1,5 +1,6 @@
 package com.syh.service;
 
+import com.github.pagehelper.PageInfo;
 import com.syh.pojo.SportRecord;
 
 import java.util.List;
@@ -32,4 +33,14 @@ public interface SportRecordService {
 
     // 查询全部运动记录及所属用户（多对一）
     List<SportRecord> getAllSportRecordsWithUser();
+
+    // 根据记录id查询（带所属用户信息），编辑页面需要显示用户编号/姓名
+    SportRecord getSportRecordWithUser(Integer id);
+
+    // 分页查询（不带条件）
+    PageInfo<SportRecord> getSportRecordPage(int pageNum, int pageSize);
+
+    // 分页条件查询：keyword 匹配用户编号或用户姓名（均为模糊匹配），
+    // 传 null 或空串表示查询全部
+    PageInfo<SportRecord> getSportRecordPage(int pageNum, int pageSize, String keyword);
 }

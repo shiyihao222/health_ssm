@@ -1,13 +1,25 @@
-<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page contentType="text/html;charset=UTF-8" language="java" isELIgnored="false" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%
+    // 筛选条件（用户编号或姓名）：编辑完成后要回到带条件的列表，条件需要 URL 编码
+    Object sportEditKeywordAttr = request.getAttribute("keyword");
+    String sportEditKeyword = (sportEditKeywordAttr == null) ? "" : sportEditKeywordAttr.toString().trim();
+    String sportEditKeywordPath = "";
+    if (!sportEditKeyword.isEmpty()) {
+        sportEditKeywordPath = "/" + java.net.URLEncoder.encode(sportEditKeyword, "UTF-8").replace("+", "%20");
+    }
+    request.setAttribute("keywordPath", sportEditKeywordPath);
+%>
 <html>
 <head>
     <title>修改运动信息</title>
     <link rel="icon" href="/images/favicon.ico" sizes="32x32" />
     <link rel="stylesheet" href="/css/font.css">
+    <link rel="stylesheet" href="/layui/css/layui.css">
     <link rel="stylesheet" href="/css/xadmin.css">
     <link rel="stylesheet" href="/css/pg_btn.css">
     <script type="text/javascript" src="/js/jquery-1.3.2.min.js"></script>
-    <script src="/lib/layui/layui.js"></script>
+    <script src="/layui/layui.js"></script>
     <script type="text/javascript" src="/js/xadmin.js"></script>
     <style>
         .layui-input-block {
@@ -37,101 +49,114 @@
             max-width: 600px;
             margin: 50px auto;
         }
+
+        .form-tip {
+            color: #c00;
+            padding: 0 20px 10px;
+        }
     </style>
     <script>
-        layui.use('form', function() {
-            var form = layui.form;
-            form.render();
-            var updateTimeInput = document.getElementById('updatetime');
-            var now = new Date();
-            var formattedTime = now.getFullYear() + '-' +
-                ('0' + (now.getMonth() + 1)).slice(-2) + '-' +
-                ('0' + now.getDate()).slice(-2) + ' ' +
-                ('0' + now.getHours()).slice(-2) + ':' +
-                ('0' + now.getMinutes()).slice(-2) + ':' +
-                ('0' + now.getSeconds()).slice(-2);
-            updateTimeInput.value = formattedTime;
+        // 与数据库 varchar(200) 对应的最大长度
+        var MAX_TEXT_LENGTH = 200;
+
+        $(function () {
+            // 提交前做非空和长度校验
+            $('#f_auto').submit(function () {
+                var exerciseEvent = $.trim($('#exerciseEvent').val());
+                var exerciseContent = $.trim($('#exerciseContent').val());
+                var exerciseDuration = $.trim($('#exerciseDuration').val());
+
+                if (!exerciseEvent) { alert('请输入锻炼项目'); return false; }
+                if (!exerciseContent) { alert('请输入锻炼内容'); return false; }
+                if (!exerciseDuration) { alert('请输入锻炼时长'); return false; }
+                if (exerciseEvent.length > MAX_TEXT_LENGTH) {
+                    alert('锻炼项目不能超过 ' + MAX_TEXT_LENGTH + ' 个字');
+                    return false;
+                }
+                if (exerciseDuration.length > MAX_TEXT_LENGTH) {
+                    alert('锻炼时长不能超过 ' + MAX_TEXT_LENGTH + ' 个字');
+                    return false;
+                }
+                if (exerciseContent.length > MAX_TEXT_LENGTH) {
+                    alert('锻炼内容不能超过 ' + MAX_TEXT_LENGTH + ' 个字');
+                    return false;
+                }
+                return true;
+            });
         });
     </script>
-<%--    <script>
-        layui.use(['form'], function(){
-            var form = layui.form;
-            // 假设这是从数据库获取的已选择锻炼项目的数组
-            var selectedExerciseEvents = ['篮球','跑步','游泳'];
-            // 遍历复选框并设置选中状态
-            $('input[name="exercise_event"]').each(function() {
-                var checkboxValue = $(this).val(); // 获取复选框的值（锻炼项目名称）
-                // 检查数据库中是否有此项目，并设置选中状态
-                if (selectedExerciseEvents.includes(checkboxValue)) {
-                    $(this).prop('checked', true); // 设置checked属性为true
-                }
-            });
-            // 渲染复选框，确保样式正确显示
-            form.render('checkbox');
-        });
-    </script>--%>
 </head>
 <body>
 <div class="x-body">
     <div class="card">
-    <form class="layui-form" id="f_auto" method="post">
-        <input type="hidden" value="" name="id" id="id" class="layui-input"/>
+        <c:if test="${not empty msg}">
+            <div class="form-tip">${msg}</div>
+        </c:if>
+        <form class="layui-form" id="f_auto" method="post"
+              action="${pageContext.request.contextPath}/sport/updateSportRecord/${pageNum}${keywordPath}.do">
+            <%-- 表单只支持 POST，用 _method=put + HiddenHttpMethodFilter 转成 PUT --%>
+            <input type="hidden" name="_method" value="put"/>
+            <input type="hidden" value="${sport.id}" name="id" id="id" class="layui-input"/>
 
-        <div class="layui-form-item">
-            <label for="user.uid" class="layui-form-label">
-                <span class="">用户编号</span>
-            </label>
-            <div class="layui-input-inline">
-                <input type="text" id="user.uid" name="user.uid" autocomplete="off" value="" class="layui-input" readonly>
+            <div class="layui-form-item">
+                <label for="user.uid" class="layui-form-label">
+                    <span class="">用户编号</span>
+                </label>
+                <div class="layui-input-inline">
+                    <input type="text" id="user.uid" name="user.uid" autocomplete="off"
+                           value="${sport.uid}" class="layui-input" readonly>
+                </div>
             </div>
-        </div>
 
-        <div class="layui-form-item">
-            <label for="user.name" class="layui-form-label">
-                <span class="">用户姓名</span>
-            </label>
-            <div class="layui-input-inline">
-                <input type="text" id="user.name" name="user.name" autocomplete="off" value="" class="layui-input" readonly>
+            <div class="layui-form-item">
+                <label for="user.name" class="layui-form-label">
+                    <span class="">用户姓名</span>
+                </label>
+                <div class="layui-input-inline">
+                    <input type="text" id="user.name" name="user.name" autocomplete="off"
+                           value="<c:out value='${sport.user.name}'/>" class="layui-input" readonly>
+                </div>
             </div>
-        </div>
 
-<%--        <div class="layui-form-item">
-            <label class="layui-form-label">锻炼项目</label>
-            <input type="text" id="exercise_event" name="exercise_event" value="">
-        </div>--%>
-        <div class="layui-form-item">
-            <label for="exercise_event" class="layui-form-label">
-                <span class="">锻炼项目</span>
-            </label>
-            <div class="layui-input-inline">
-                <textarea id="exercise_event" name="exercise_event" autocomplete="off" class="layui-textarea"></textarea>
+            <div class="layui-form-item">
+                <label for="exerciseEvent" class="layui-form-label">
+                    <span class="">锻炼项目</span>
+                </label>
+                <div class="layui-input-inline">
+                    <textarea id="exerciseEvent" name="exerciseEvent" autocomplete="off"
+                              class="layui-textarea"><c:out value='${sport.exerciseEvent}'/></textarea>
+                </div>
             </div>
-        </div>
-        <div class="layui-form-item">
-            <label for="exercise_content" class="layui-form-label">
-                <span class="">锻炼内容</span>
-            </label>
-            <div class="layui-input-inline">
-                <textarea id="exercise_content" name="exercise_content" autocomplete="off" class="layui-textarea"></textarea>
+            <div class="layui-form-item">
+                <label for="exerciseContent" class="layui-form-label">
+                    <span class="">锻炼内容</span>
+                </label>
+                <div class="layui-input-inline">
+                    <textarea id="exerciseContent" name="exerciseContent" autocomplete="off"
+                              class="layui-textarea"><c:out value='${sport.exerciseContent}'/></textarea>
+                </div>
             </div>
-        </div>
 
-        <div class="layui-form-item">
-            <label for="exercise_duration" class="layui-form-label">
-                <span class="">锻炼时长</span>
-            </label>
-            <div class="layui-input-inline">
-                <input type="text" id="exercise_duration" name="exercise_duration" autocomplete="off" value="" class="layui-input">
+            <div class="layui-form-item">
+                <label for="exerciseDuration" class="layui-form-label">
+                    <span class="">锻炼时长</span>
+                </label>
+                <div class="layui-input-inline">
+                    <input type="text" id="exerciseDuration" name="exerciseDuration" autocomplete="off"
+                           value="<c:out value='${sport.exerciseDuration}'/>" class="layui-input">
+                </div>
             </div>
-        </div>
 
-        <div class="layui-form-item">
-            <div class="layui-input-block">
-                <button class="layui-btn" type="submit">提交</button>
-                <button class="layui-btn" type="button" onclick="history.back()">返回</button>
+            <div class="layui-form-item">
+                <div class="layui-input-block">
+                    <button class="layui-btn" type="submit">提交</button>
+                    <button class="layui-btn" type="button"
+                            onclick="location.href='${pageContext.request.contextPath}/sport/getSportRecordPage/${pageNum}${keywordPath}.do'">
+                        返回
+                    </button>
+                </div>
             </div>
-        </div>
-    </form>
+        </form>
     </div>
 </div>
 

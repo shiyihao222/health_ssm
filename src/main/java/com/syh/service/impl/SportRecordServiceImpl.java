@@ -1,5 +1,7 @@
 package com.syh.service.impl;
 
+import com.github.pagehelper.PageHelper;
+import com.github.pagehelper.PageInfo;
 import com.syh.dao.SportRecordMapper;
 import com.syh.pojo.SportRecord;
 import com.syh.service.SportRecordService;
@@ -86,6 +88,36 @@ public class SportRecordServiceImpl implements SportRecordService {
     @Override
     public List<SportRecord> getAllSportRecordsWithUser() {
         return sportRecordMapper.selectAllWithUser();
+    }
+
+    @Override
+    public SportRecord getSportRecordWithUser(Integer id) {
+        // 业务判断：id 不合法时直接返回 null
+        if (id == null || id <= 0) {
+            return null;
+        }
+        return sportRecordMapper.selectByPrimaryKeyWithUser(id);
+    }
+
+    @Override
+    public PageInfo<SportRecord> getSportRecordPage(int pageNum, int pageSize) {
+        return getSportRecordPage(pageNum, pageSize, null);
+    }
+
+    @Override
+    public PageInfo<SportRecord> getSportRecordPage(int pageNum, int pageSize, String keyword) {
+        // 页码、每页条数做兜底处理，避免非法参数
+        if (pageNum < 1) {
+            pageNum = 1;
+        }
+        if (pageSize < 1) {
+            pageSize = 5;
+        }
+        // 分页插件：先设置分页参数，再执行查询（查询语句中会拼接筛选条件）
+        PageHelper.startPage(pageNum, pageSize);
+        String condition = (keyword == null || keyword.trim().isEmpty()) ? null : keyword.trim();
+        List<SportRecord> list = sportRecordMapper.selectPageWithUser(condition);
+        return new PageInfo<>(list);
     }
 
     // 新增记录的业务判断：记录不为空，且所属用户 uid 必填

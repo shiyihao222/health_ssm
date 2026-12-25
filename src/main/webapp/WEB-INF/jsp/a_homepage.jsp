@@ -90,7 +90,7 @@
             </li>
 
             <li>
-                <a _href="">
+                <a _href="/sport/getSportRecordPage/1.do">
                     <i class="layui-icon">&#xe632;</i>
                     <cite>运动记录管理</cite>
                 </a >
