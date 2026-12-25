@@ -199,7 +199,7 @@
             </div>
             <br>
             <center class="login-links">
-                <a href="${pageContext.request.contextPath}/user/toZhuCe.do">用户注册</a>&nbsp;&nbsp;&nbsp;&nbsp;<a>医生注册</a>
+                <a href="${pageContext.request.contextPath}/user/toZhuCe.do">用户注册</a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="${pageContext.request.contextPath}/doctor/toZhuCe.do">医生注册</a>
             </center>
         </form>
     </div>

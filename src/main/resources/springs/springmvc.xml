@@ -56,6 +56,10 @@
             <mvc:exclude-mapping path="/user/toZhuCe.do"/>
             <mvc:exclude-mapping path="/user/getUserByAcc.do"/>
             <mvc:exclude-mapping path="/user/register.do"/>
+            <!-- 医生注册相关：未登录也要能打开注册页、验证账号、提交注册 -->
+            <mvc:exclude-mapping path="/doctor/toZhuCe.do"/>
+            <mvc:exclude-mapping path="/doctor/getDoctorByAcc.do"/>
+            <mvc:exclude-mapping path="/doctor/register.do"/>
             <!-- 拦截器类 -->
             <bean class="com.syh.interceptor.LoginInterceptor"/>
         </mvc:interceptor>
