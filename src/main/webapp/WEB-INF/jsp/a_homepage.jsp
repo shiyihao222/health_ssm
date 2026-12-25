@@ -111,7 +111,7 @@
             </li>
 
             <li>
-                <a _href="">
+                <a _href="/mes/getMessagePage/1.do">
                     <i class="layui-icon">&#xe63c;</i>
                     <cite>问答记录管理</cite>
                 </a >

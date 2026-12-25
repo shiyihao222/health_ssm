@@ -51,15 +51,6 @@
             margin: 50px auto;
         }
 
-        /* 医生编号/健康状态下拉框：layui 全局样式会隐藏原生 select，这里强制显示并与输入框样式统一 */
-        .layui-form select.layui-input {
-            display: block !important;
-            height: 38px;
-            line-height: 38px;
-            padding: 0 10px;
-            background-color: #fff;
-        }
-
         .form-tip {
             color: #c00;
             padding: 0 20px 10px;

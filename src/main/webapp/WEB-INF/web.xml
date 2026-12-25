@@ -5,7 +5,9 @@
 <web-app>
   <display-name>Archetype Created Web Application</display-name>
 
-  <!-- 统一请求/响应编码为 UTF-8，否则路径上的中文查询条件会被按 ISO-8859-1 解码成乱码 -->
+  <!-- 统一请求/响应编码为 UTF-8，否则路径上的中文查询条件会被按 ISO-8859-1 解码成乱码。
+       只映射到 *.do 控制器请求：若映射 /*，静态 JS 也会被设置响应编码，
+       Tomcat 会对带中文的静态 JS 重新编码，导致 layui form.js 中“无匹配项”等提示变成乱码。 -->
   <filter>
     <filter-name>characterEncodingFilter</filter-name>
     <filter-class>org.springframework.web.filter.CharacterEncodingFilter</filter-class>
@@ -20,7 +22,7 @@
   </filter>
   <filter-mapping>
     <filter-name>characterEncodingFilter</filter-name>
-    <url-pattern>/*</url-pattern>
+    <url-pattern>*.do</url-pattern>
   </filter-mapping>
 
   <!-- 表单默认只支持 GET/POST，用该过滤器把 POST + _method=put 转成 PUT 请求，
