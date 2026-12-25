@@ -1,7 +1,7 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" isELIgnored="false" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%
-    // 筛选条件（用户编号或姓名）：编辑完成后要回到带条件的列表，条件需要 URL 编码
+    // 筛选条件（用户姓名）：编辑完成后要回到带条件的列表，条件需要 URL 编码
     Object sportEditKeywordAttr = request.getAttribute("keyword");
     String sportEditKeyword = (sportEditKeywordAttr == null) ? "" : sportEditKeywordAttr.toString().trim();
     String sportEditKeywordPath = "";

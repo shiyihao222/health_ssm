@@ -54,7 +54,7 @@ public class SportRecordController {
 
     /**
      * 分页查询运动记录（带筛选条件）。
-     * keyword 对用户编号和用户姓名都做模糊匹配。
+     * keyword 只对用户姓名做模糊匹配。
      */
     @GetMapping("/getSportRecordPage/{pageNum}/{keyword}.do")
     public String getSportRecordPageByKeyword(@PathVariable Integer pageNum,

@@ -117,7 +117,7 @@ public interface SportRecordMapper {
     SportRecord selectByPrimaryKeyWithUser(Integer id);
 
     // 分页/条件查询（带所属用户信息）
-    // keyword 为空表示查询全部；不为空时按“用户编号模糊”或“用户姓名模糊”筛选
+    // keyword 为空表示查询全部；不为空时按“用户姓名模糊”筛选
     // order by：创建时间倒序，id 倒序用于同一时间的稳定排序
     @Select({"<script>",
             "SELECT sr.id, sr.addtime, sr.uid AS sr_uid, sr.exercise_event, sr.exercise_duration,",
@@ -125,8 +125,7 @@ public interface SportRecordMapper {
             "FROM sport_record sr LEFT JOIN user u ON sr.uid = u.uid",
             "<where>",
             "<if test=\"keyword != null and keyword != ''\">",
-            "AND (CAST(sr.uid AS CHAR) LIKE CONCAT('%', #{keyword}, '%')",
-            "OR u.name LIKE CONCAT('%', #{keyword}, '%'))",
+            "AND u.name LIKE CONCAT('%', #{keyword}, '%')",
             "</if>",
             "</where>",
             "ORDER BY sr.addtime DESC, sr.id DESC",

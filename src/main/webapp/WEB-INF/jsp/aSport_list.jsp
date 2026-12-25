@@ -2,7 +2,7 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
 <%
-    // 筛选条件（用户编号或姓名）：生成 URL 路径片段，供翻页、编辑、删除后的跳转复用
+    // 筛选条件（用户姓名）：生成 URL 路径片段，供翻页、编辑、删除后的跳转复用
     Object sportKeywordAttr = request.getAttribute("keyword");
     String sportKeyword = (sportKeywordAttr == null) ? "" : sportKeywordAttr.toString().trim();
     String sportKeywordPath = "";
@@ -124,10 +124,10 @@
 </div>
 <div class="x-body">
     <div class="layui-row">
-        <%-- 条件查询：对用户编号、用户姓名都做模糊查询，条件回显在输入框中 --%>
+        <%-- 条件查询：按用户姓名模糊查询，条件回显在输入框中 --%>
         <form class="layui-form layui-col-md12 x-so" id="searchForm"
               onsubmit="doSearch(); return false;">
-            <input class="layui-input" type="text" id="searchKeyword" placeholder="请输入用户编号或姓名"
+            <input class="layui-input" type="text" id="searchKeyword" placeholder="请输入用户姓名"
                    name="keyword" value="<c:out value='${keyword}'/>">
             <button class="layui-btn" type="submit"><i class="layui-icon">&#xe615;</i></button>
         </form>
@@ -138,7 +138,8 @@
 
     <xblock>
         <button id="addAppartusBtn" class="layui-btn layui-btn-normal"> <i class="layui-icon">&#xe654;</i>添加</button>
-        <span class="x-right" style="line-height:40px">共有数据： ${page.total} 条</span>
+        <%-- 统计本页显示的条数，与健康信息管理一致 --%>
+        <span class="x-right" style="line-height:40px">共有数据： ${page.list.size()} 条</span>
     </xblock>
 
     <%--表格数据--%>
@@ -274,7 +275,7 @@
         return contextPath + '/sport/getSportRecordPage/' + pageNum + keywordPath() + '.do';
     }
 
-    // 点击搜索：按用户编号或姓名模糊查询，返回第 1 页
+    // 点击搜索：按用户姓名模糊查询，返回第 1 页
     function doSearch() {
         var keyword = $.trim($('#searchKeyword').val());
         window.location.href = contextPath + '/sport/getSportRecordPage/1'
