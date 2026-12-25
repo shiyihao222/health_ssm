@@ -1,4 +1,5 @@
-<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page contentType="text/html;charset=UTF-8" language="java" isELIgnored="false" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <html>
 <head>
     <title>后台登录</title>
@@ -167,19 +168,19 @@
                         <div class="layui-card-header">个人信息</div>
                         <div class="layui-card-body">
                             <%--<div class="layui-form-label" style="text-align: left">你好</div>--%>
-                            用户名：
+                            用户名：<c:out value="${sessionScope.loginObject.d_account}"/>
                         </div>
                         <div class="layui-card-body">
-                            姓名：
+                            姓名：<c:out value="${sessionScope.loginObject.d_name}"/>
                         </div>
                         <div class="layui-card-body">
-                            职称：
+                            职称：<c:out value="${sessionScope.loginObject.pro_title}"/>
                         </div>
                         <div class="layui-card-body">
-                            电话：
+                            电话：<c:out value="${sessionScope.loginObject.phone}"/>
                         </div>
                         <div class="layui-card-body">
-                            邮箱：
+                            邮箱：<c:out value="${sessionScope.loginObject.email}"/>
                         </div>
                     </div>
                 </div>

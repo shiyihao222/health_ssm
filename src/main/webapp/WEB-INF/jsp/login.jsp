@@ -193,7 +193,7 @@
                     </select>
                 </div>
             </div>
-            <span style="color: red"></span>
+            <span style="color: red">${error}</span>
             <div class="layui-form-item" id="btn_dl" style="text-align: center;">
                 <button class="login-button2" type="submit" >登录</button>
             </div>

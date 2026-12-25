@@ -164,6 +164,14 @@ public interface UserMapper {
     @ResultMap("userBaseMap")
     User getUserByAcc(String account);
 
+    /**
+     * 用户登录：按账号和密码校验，匹配则返回用户信息（首页显示用），匹配不到返回 null。
+     */
+    @Select("SELECT uid, addtime, account, pwd, name, gender, age, phone, email, id_card, photo " +
+            "FROM user WHERE account = #{account} AND pwd = #{pwd}")
+    @ResultMap("userBaseMap")
+    User login(@Param("account") String account, @Param("pwd") String pwd);
+
     // ==================== 用户管理（分页/条件查询） ====================
 
     /**

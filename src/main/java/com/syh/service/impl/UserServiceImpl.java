@@ -129,6 +129,19 @@ public class UserServiceImpl implements UserService {
         return userMapper.getUserByAcc(account.trim());
     }
 
+    // ==================== 用户登录业务实现 ====================
+
+    @Override
+    public User login(String account, String pwd) {
+        // 业务判断：账号、密码不能为空
+        if (account == null || account.trim().isEmpty()
+                || pwd == null || pwd.trim().isEmpty()) {
+            return null;
+        }
+        // 业务判断：账号和密码同时匹配才算登录成功
+        return userMapper.login(account, pwd);
+    }
+
     // ==================== 用户管理（分页/条件查询） ====================
 
     @Override

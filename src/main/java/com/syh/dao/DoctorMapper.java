@@ -51,6 +51,14 @@ public interface DoctorMapper {
     })
     Doctor getDoctorByAcc(String account);
 
+    /**
+     * 医生登录：按账号和密码校验，匹配则返回医生信息（首页显示用），匹配不到返回 null。
+     */
+    @Select("SELECT d_id, addtime, d_account, d_pwd, d_name, pro_title, gender, age, phone, email, id_card, photo " +
+            "FROM doctor WHERE d_account = #{account} AND d_pwd = #{pwd}")
+    @ResultMap("doctorBaseMap")
+    Doctor login(@Param("account") String account, @Param("pwd") String pwd);
+
     // ==================== 医生管理（管理员端） ====================
 
     // 根据主键删除

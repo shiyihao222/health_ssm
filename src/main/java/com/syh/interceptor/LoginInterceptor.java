@@ -19,6 +19,9 @@ public class LoginInterceptor implements HandlerInterceptor {
     /** session 中保存登录角色的 key（1 管理员 2 用户 3 医生） */
     public static final String LOGIN_TYPE = "loginType";
 
+    /** session 中保存登录对象的 key（用户/医生登录后为对应实体，首页显示个人信息用） */
+    public static final String LOGIN_OBJECT = "loginObject";
+
     /** 1. Controller 执行前：登录校验 */
     @Override
     public boolean preHandle(HttpServletRequest request,

@@ -55,6 +55,19 @@ public class DoctorServiceImpl implements DoctorService {
         return doctorMapper.getDoctorByAcc(account.trim());
     }
 
+    // ==================== 医生登录业务实现 ====================
+
+    @Override
+    public Doctor login(String account, String pwd) {
+        // 业务判断：账号、密码不能为空
+        if (account == null || account.trim().isEmpty()
+                || pwd == null || pwd.trim().isEmpty()) {
+            return null;
+        }
+        // 业务判断：账号和密码同时匹配才算登录成功
+        return doctorMapper.login(account, pwd);
+    }
+
     // ==================== 医生管理（管理员端） ====================
 
     @Override
