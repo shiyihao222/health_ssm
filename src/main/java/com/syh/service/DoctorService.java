@@ -1,5 +1,6 @@
 package com.syh.service;
 
+import com.github.pagehelper.PageInfo;
 import com.syh.pojo.Doctor;
 
 /**
@@ -15,4 +16,24 @@ public interface DoctorService {
 
     // 根据账号查询医生（注册时的账号重复验证用），查不到返回 null
     Doctor getDoctorByAcc(String account);
+
+    // ==================== 医生管理（管理员端） ====================
+
+    // 新增医生（只插入非空字段）
+    boolean addDoctorSelective(Doctor doctor);
+
+    // 根据医生id删除
+    boolean delDoctor(Integer d_id);
+
+    // 根据医生id查询
+    Doctor getDoctorById(Integer d_id);
+
+    // 根据医生id修改（只修改非空字段）
+    boolean updateDoctorSelective(Doctor doctor);
+
+    // 分页查询（不带条件）
+    PageInfo<Doctor> getDoctorPage(int pageNum, int pageSize);
+
+    // 分页条件查询：keyword 为医生编号（精确）、账号或姓名（模糊），传 null 或空串查询全部
+    PageInfo<Doctor> getDoctorPage(int pageNum, int pageSize, String keyword);
 }

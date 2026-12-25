@@ -1,10 +1,14 @@
 package com.syh.service.impl;
 
+import com.github.pagehelper.PageHelper;
+import com.github.pagehelper.PageInfo;
 import com.syh.dao.DoctorMapper;
 import com.syh.pojo.Doctor;
 import com.syh.service.DoctorService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 /**
  * 医生业务接口的实现类
@@ -49,6 +53,73 @@ public class DoctorServiceImpl implements DoctorService {
             return null;
         }
         return doctorMapper.getDoctorByAcc(account.trim());
+    }
+
+    // ==================== 医生管理（管理员端） ====================
+
+    @Override
+    public boolean addDoctorSelective(Doctor doctor) {
+        // 业务判断：账号、密码必填
+        if (!isValidNewDoctor(doctor)) {
+            return false;
+        }
+        return doctorMapper.insertSelective(doctor) > 0;
+    }
+
+    @Override
+    public boolean delDoctor(Integer d_id) {
+        // 业务判断：id 必须是正整数
+        if (d_id == null || d_id <= 0) {
+            return false;
+        }
+        // 业务判断：影响行数大于 0 才算删除成功
+        return doctorMapper.deleteByPrimaryKey(d_id) > 0;
+    }
+
+    @Override
+    public Doctor getDoctorById(Integer d_id) {
+        // 业务判断：id 不合法时直接返回 null
+        if (d_id == null || d_id <= 0) {
+            return null;
+        }
+        return doctorMapper.selectByPrimaryKey(d_id);
+    }
+
+    @Override
+    public boolean updateDoctorSelective(Doctor doctor) {
+        // 业务判断：必须能确定要修改哪个医生
+        if (doctor == null || doctor.getD_id() == null || doctor.getD_id() <= 0) {
+            return false;
+        }
+        return doctorMapper.updateByPrimaryKeySelective(doctor) > 0;
+    }
+
+    @Override
+    public PageInfo<Doctor> getDoctorPage(int pageNum, int pageSize) {
+        return getDoctorPage(pageNum, pageSize, null);
+    }
+
+    @Override
+    public PageInfo<Doctor> getDoctorPage(int pageNum, int pageSize, String keyword) {
+        // 页码、每页条数做兜底处理，避免非法参数
+        if (pageNum < 1) {
+            pageNum = 1;
+        }
+        if (pageSize < 1) {
+            pageSize = 5;
+        }
+        // 分页插件：先设置分页参数，再执行查询（查询语句中会拼接筛选条件）
+        PageHelper.startPage(pageNum, pageSize);
+        String condition = (keyword == null || keyword.trim().isEmpty()) ? null : keyword.trim();
+        List<Doctor> list = doctorMapper.selectPage(condition);
+        return new PageInfo<>(list);
+    }
+
+    // 新增医生的业务判断：医生对象不为空，账号和密码必填
+    private boolean isValidNewDoctor(Doctor doctor) {
+        return doctor != null
+                && doctor.getD_account() != null && !doctor.getD_account().trim().isEmpty()
+                && doctor.getD_pwd() != null && !doctor.getD_pwd().trim().isEmpty();
     }
 
     /**

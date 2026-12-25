@@ -1,11 +1,17 @@
 package com.syh.dao;
 
 import com.syh.pojo.Doctor;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Options;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Result;
 import org.apache.ibatis.annotations.ResultMap;
 import org.apache.ibatis.annotations.Results;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
+
+import java.util.List;
 
 /**
  * 医生接口
@@ -44,4 +50,87 @@ public interface DoctorMapper {
             @Result(property = "photo", column = "photo")
     })
     Doctor getDoctorByAcc(String account);
+
+    // ==================== 医生管理（管理员端） ====================
+
+    // 根据主键删除
+    @Delete("DELETE FROM doctor WHERE d_id = #{d_id}")
+    int deleteByPrimaryKey(Integer d_id);
+
+    // 新增（动态SQL：只插入非空字段，addtime 由数据库 now() 生成）
+    @Insert({"<script>",
+            "INSERT INTO doctor",
+            "<trim prefix=\"(\" suffix=\")\" suffixOverrides=\",\">",
+            "  <if test=\"d_account != null\">d_account,</if>",
+            "  <if test=\"d_pwd != null\">d_pwd,</if>",
+            "  <if test=\"d_name != null\">d_name,</if>",
+            "  <if test=\"pro_title != null\">pro_title,</if>",
+            "  <if test=\"gender != null\">gender,</if>",
+            "  <if test=\"age != null\">age,</if>",
+            "  <if test=\"phone != null\">phone,</if>",
+            "  <if test=\"email != null\">email,</if>",
+            "  <if test=\"id_card != null\">id_card,</if>",
+            "  <if test=\"photo != null\">photo,</if>",
+            "  addtime,",
+            "</trim>",
+            "<trim prefix=\"VALUES (\" suffix=\")\" suffixOverrides=\",\">",
+            "  <if test=\"d_account != null\">#{d_account},</if>",
+            "  <if test=\"d_pwd != null\">#{d_pwd},</if>",
+            "  <if test=\"d_name != null\">#{d_name},</if>",
+            "  <if test=\"pro_title != null\">#{pro_title},</if>",
+            "  <if test=\"gender != null\">#{gender},</if>",
+            "  <if test=\"age != null\">#{age},</if>",
+            "  <if test=\"phone != null\">#{phone},</if>",
+            "  <if test=\"email != null\">#{email},</if>",
+            "  <if test=\"id_card != null\">#{id_card},</if>",
+            "  <if test=\"photo != null\">#{photo},</if>",
+            "  now(),",
+            "</trim>",
+            "</script>"})
+    @Options(useGeneratedKeys = true, keyProperty = "d_id", keyColumn = "d_id")
+    int insertSelective(Doctor record);
+
+    // 根据主键查询
+    @Select("SELECT d_id, addtime, d_account, d_pwd, d_name, pro_title, gender, age, phone, email, id_card, photo " +
+            "FROM doctor WHERE d_id = #{d_id}")
+    @ResultMap("doctorBaseMap")
+    Doctor selectByPrimaryKey(Integer d_id);
+
+    // 根据主键修改（动态SQL：只修改非空字段）
+    @Update({"<script>",
+            "UPDATE doctor",
+            "<set>",
+            "  <if test=\"d_account != null\">d_account = #{d_account},</if>",
+            "  <if test=\"d_pwd != null\">d_pwd = #{d_pwd},</if>",
+            "  <if test=\"d_name != null\">d_name = #{d_name},</if>",
+            "  <if test=\"pro_title != null\">pro_title = #{pro_title},</if>",
+            "  <if test=\"gender != null\">gender = #{gender},</if>",
+            "  <if test=\"age != null\">age = #{age},</if>",
+            "  <if test=\"phone != null\">phone = #{phone},</if>",
+            "  <if test=\"email != null\">email = #{email},</if>",
+            "  <if test=\"id_card != null\">id_card = #{id_card},</if>",
+            "  <if test=\"photo != null\">photo = #{photo},</if>",
+            "</set>",
+            "WHERE d_id = #{d_id}",
+            "</script>"})
+    int updateByPrimaryKeySelective(Doctor record);
+
+    /**
+     * 分页/条件查询医生。
+     * keyword 为空表示查询全部；不为空时按医生编号精确匹配，或账号/姓名模糊匹配。
+     * order by：创建时间倒序，d_id 倒序用于同一时间的稳定排序。
+     */
+    @Select({"<script>",
+            "SELECT d_id, addtime, d_account, d_pwd, d_name, pro_title, gender, age, phone, email, id_card, photo FROM doctor",
+            "<where>",
+            "<if test=\"keyword != null and keyword != ''\">",
+            "AND (CAST(d_id AS CHAR) = #{keyword}",
+            "OR d_account LIKE CONCAT('%', #{keyword}, '%')",
+            "OR d_name LIKE CONCAT('%', #{keyword}, '%'))",
+            "</if>",
+            "</where>",
+            "ORDER BY addtime DESC, d_id DESC",
+            "</script>"})
+    @ResultMap("doctorBaseMap")
+    List<Doctor> selectPage(@Param("keyword") String keyword);
 }

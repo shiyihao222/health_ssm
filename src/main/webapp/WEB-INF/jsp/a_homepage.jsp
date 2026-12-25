@@ -76,7 +76,7 @@
             </li>
 
             <li>
-                <a _href="">
+                <a _href="/doctor/getDoctorPage/1.do">
                     <i class="iconfont layui-icon">&#xe770;</i>
                     <cite>医生管理</cite>
                 </a >

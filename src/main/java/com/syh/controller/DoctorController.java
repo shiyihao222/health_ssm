@@ -1,17 +1,23 @@
 package com.syh.controller;
 
 import com.alibaba.fastjson2.JSONObject;
+import com.github.pagehelper.PageInfo;
 import com.syh.pojo.Doctor;
 import com.syh.service.DoctorService;
 import org.apache.commons.io.FileUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import javax.servlet.http.HttpServletRequest;
 import java.io.File;
@@ -26,12 +32,16 @@ import java.util.UUID;
 
 /**
  * 医生控制器
- * 医生注册：注册页跳转、账号重复验证、接收注册请求（含照片上传）。
- * 实现方式与 UserController 的用户注册保持一致。
+ * 1. 医生注册：注册页跳转、账号重复验证、接收注册请求（含照片上传）。
+ * 2. 医生管理（管理员端）：分页/条件查询、添加、编辑、删除。
+ * 实现方式与 UserController 保持一致。
  */
 @Controller
 @RequestMapping("/doctor")
 public class DoctorController {
+
+    // 医生管理列表每页显示 5 条
+    private static final int PAGE_SIZE = 5;
 
     // 允许上传的照片后缀
     private static final List<String> PHOTO_EXT =
@@ -189,6 +199,379 @@ public class DoctorController {
         result.put("success", true);
         result.put("msg", "注册成功");
         return result.toJSONString();
+    }
+
+    // ==================== 医生管理（管理员端） ====================
+
+    /**
+     * 分页查询医生（不带条件）。
+     */
+    @GetMapping("/getDoctorPage/{pageNum}.do")
+    public String getDoctorPage(@PathVariable Integer pageNum, Model model) {
+        return loadList(pageNum, null, model);
+    }
+
+    /**
+     * 分页查询医生（带条件）。
+     * keyword 可以是医生编号（精确）、账号或姓名（模糊）。
+     */
+    @GetMapping("/getDoctorPage/{pageNum}/{keyword}.do")
+    public String getDoctorPageByKeyword(@PathVariable Integer pageNum,
+                                         @PathVariable String keyword,
+                                         Model model) {
+        return loadList(pageNum, keyword, model);
+    }
+
+    // 分页查询公共处理：查询数据、回显查询条件
+    private String loadList(Integer pageNum, String keyword, Model model) {
+        PageInfo<Doctor> page = doctorService.getDoctorPage(pageNum, PAGE_SIZE, keyword);
+        model.addAttribute("page", page);
+        model.addAttribute("keyword", keyword == null ? "" : keyword);
+        return "aDoctor_list";
+    }
+
+    /**
+     * 根据医生编号查询医生，跳转到编辑页面。
+     * pageNum 是列表当前页码，编辑完成后用它回到原页。
+     */
+    @GetMapping("/getDoctorById/{d_id}/{pageNum}.do")
+    public String getDoctorById(@PathVariable Integer d_id,
+                                @PathVariable Integer pageNum,
+                                Model model) {
+        return loadEdit(d_id, pageNum, null, model);
+    }
+
+    // 带查询条件跳编辑页，编辑完成后回到带条件的列表
+    @GetMapping("/getDoctorById/{d_id}/{pageNum}/{keyword}.do")
+    public String getDoctorByIdWithKeyword(@PathVariable Integer d_id,
+                                           @PathVariable Integer pageNum,
+                                           @PathVariable String keyword,
+                                           Model model) {
+        return loadEdit(d_id, pageNum, keyword, model);
+    }
+
+    private String loadEdit(Integer d_id, Integer pageNum, String keyword, Model model) {
+        Doctor doctor = (d_id == null || d_id <= 0) ? null : doctorService.getDoctorById(d_id);
+        if (doctor == null) {
+            return "redirect:" + listUrl(pageNum, keyword);
+        }
+        model.addAttribute("doctor", doctor);
+        model.addAttribute("pageNum", pageNum);
+        // 回显查询条件，编辑页的“返回”和提交后的跳转都要带上
+        model.addAttribute("keyword", keyword == null ? "" : keyword);
+        return "aDoctor_edit";
+    }
+
+    /**
+     * 接收“添加医生”模态框的 AJAX 请求（multipart/form-data），返回 JSON。
+     */
+    @PostMapping(value = "/addDoctor.do", produces = "application/json;charset=UTF-8")
+    @ResponseBody
+    public String addDoctor(Doctor doctor,
+                            @RequestParam(value = "photofile", required = false) MultipartFile photofile,
+                            HttpServletRequest request) {
+        JSONObject result = new JSONObject();
+
+        normalizeDoctor(doctor);
+
+        // 1.先做业务校验，校验失败不必上传文件
+        String error = validateDoctorInfo(doctor, null);
+        if (error != null) {
+            result.put("success", false);
+            result.put("msg", error);
+            return result.toJSONString();
+        }
+
+        // 2.添加医生必须上传照片
+        if (photofile == null || photofile.isEmpty()) {
+            result.put("success", false);
+            result.put("msg", "请选择个人照片");
+            return result.toJSONString();
+        }
+        PhotoUpload upload = savePhoto(photofile, request);
+        if (upload.error != null) {
+            result.put("success", false);
+            result.put("msg", upload.error);
+            return result.toJSONString();
+        }
+        doctor.setPhoto(upload.path);
+
+        // 3.写入数据库（只插入非空字段，addtime 由数据库自动生成）
+        boolean success = doctorService.addDoctorSelective(doctor);
+        if (!success) {
+            deletePhoto(upload);
+            result.put("success", false);
+            result.put("msg", "添加失败，请稍后重试");
+            return result.toJSONString();
+        }
+
+        result.put("success", true);
+        result.put("msg", "添加成功");
+        return result.toJSONString();
+    }
+
+    /**
+     * 接收编辑请求（普通表单 POST + multipart/form-data）。
+     * 表单里有文件上传，multipart 请求在过滤器阶段取不到 _method，
+     * 所以这里直接用 POST 接收，成功后重定向回列表页。
+     */
+    @PostMapping("/updateDoctor/{pageNum}.do")
+    public String updateDoctor(Doctor doctor,
+                               @RequestParam(value = "photofile", required = false) MultipartFile photofile,
+                               @PathVariable Integer pageNum,
+                               RedirectAttributes redirectAttributes,
+                               HttpServletRequest request) {
+        return doUpdate(doctor, photofile, pageNum, null, redirectAttributes, request);
+    }
+
+    // 带查询条件的编辑提交
+    @PostMapping("/updateDoctor/{pageNum}/{keyword}.do")
+    public String updateDoctorWithKeyword(Doctor doctor,
+                                          @RequestParam(value = "photofile", required = false) MultipartFile photofile,
+                                          @PathVariable Integer pageNum,
+                                          @PathVariable String keyword,
+                                          RedirectAttributes redirectAttributes,
+                                          HttpServletRequest request) {
+        return doUpdate(doctor, photofile, pageNum, keyword, redirectAttributes, request);
+    }
+
+    private String doUpdate(Doctor doctor, MultipartFile photofile, Integer pageNum, String keyword,
+                            RedirectAttributes redirectAttributes, HttpServletRequest request) {
+        // 业务判断：必须能确定要修改哪个医生
+        if (doctor == null || doctor.getD_id() == null || doctor.getD_id() <= 0) {
+            redirectAttributes.addFlashAttribute("msg", "医生编号不能为空");
+            return "redirect:" + listUrl(pageNum, keyword);
+        }
+
+        normalizeDoctor(doctor);
+        String error = validateDoctorInfo(doctor, doctor.getD_id());
+        if (error != null) {
+            redirectAttributes.addFlashAttribute("msg", error);
+            return "redirect:" + editUrl(doctor.getD_id(), pageNum, keyword);
+        }
+
+        // 没有重新选择图片时保留原照片（photo 传 null，动态 SQL 不会更新该列）
+        doctor.setPhoto(null);
+        PhotoUpload upload = null;
+        if (photofile != null && !photofile.isEmpty()) {
+            upload = savePhoto(photofile, request);
+            if (upload.error != null) {
+                redirectAttributes.addFlashAttribute("msg", upload.error);
+                return "redirect:" + editUrl(doctor.getD_id(), pageNum, keyword);
+            }
+            doctor.setPhoto(upload.path);
+        }
+
+        boolean flag = doctorService.updateDoctorSelective(doctor);
+        if (!flag) {
+            deletePhoto(upload);
+            redirectAttributes.addFlashAttribute("msg", "修改失败，请检查数据后重试");
+            return "redirect:" + editUrl(doctor.getD_id(), pageNum, keyword);
+        }
+        // 转：回到原来的那一页，并保留查询条件
+        return "redirect:" + listUrl(pageNum, keyword);
+    }
+
+    /**
+     * 删除医生（AJAX 异步请求），返回 JSON 给页面判断。
+     * 浏览器 AJAX 发 POST + _method=DELETE，由 HiddenHttpMethodFilter 转成 DELETE。
+     */
+    @DeleteMapping(value = "/delDoctor.do", produces = "application/json;charset=UTF-8")
+    @ResponseBody
+    public String delDoctor(@RequestParam("d_id") Integer d_id) {
+        JSONObject result = new JSONObject();
+        boolean success;
+        String msg;
+        try {
+            success = d_id != null && doctorService.delDoctor(d_id);
+            msg = success ? "删除成功" : "删除失败，该医生不存在";
+        } catch (DataIntegrityViolationException e) {
+            // jk_pinggu 表有外键引用 doctor，存在关联健康评估时数据库会拒绝删除
+            success = false;
+            msg = "删除失败，该医生存在关联的健康评估记录";
+        }
+        result.put("success", success);
+        result.put("msg", msg);
+        return result.toJSONString();
+    }
+
+    // 去掉首尾空格，身份证统一转大写
+    private void normalizeDoctor(Doctor doctor) {
+        if (doctor == null) {
+            return;
+        }
+        if (doctor.getD_account() != null) doctor.setD_account(doctor.getD_account().trim());
+        if (doctor.getD_pwd() != null) doctor.setD_pwd(doctor.getD_pwd().trim());
+        if (doctor.getD_name() != null) doctor.setD_name(doctor.getD_name().trim());
+        if (doctor.getPro_title() != null) doctor.setPro_title(doctor.getPro_title().trim());
+        if (doctor.getGender() != null) doctor.setGender(doctor.getGender().trim());
+        if (doctor.getPhone() != null) doctor.setPhone(doctor.getPhone().trim());
+        if (doctor.getEmail() != null) doctor.setEmail(doctor.getEmail().trim());
+        if (doctor.getId_card() != null) doctor.setId_card(doctor.getId_card().trim().toUpperCase());
+    }
+
+    /**
+     * 医生信息的业务校验：非空 + 长度 + 格式 + 账号唯一。
+     * excludeDId 为编辑时的当前医生编号（账号重复校验时排除自己），新增时传 null。
+     * 返回 null 表示校验通过，否则返回提示文字。
+     */
+    private String validateDoctorInfo(Doctor doctor, Integer excludeDId) {
+        if (doctor == null) {
+            return "医生信息不能为空";
+        }
+        if (isBlank(doctor.getD_account())) {
+            return "医生账号不能为空";
+        }
+        if (doctor.getD_account().length() < 6) {
+            return "医生账号不得低于 6 位";
+        }
+        Doctor existing = doctorService.getDoctorByAcc(doctor.getD_account());
+        if (existing != null && (excludeDId == null || !excludeDId.equals(existing.getD_id()))) {
+            return "该账号已存在，请更换账号";
+        }
+        if (isBlank(doctor.getD_pwd())) {
+            return "医生密码不能为空";
+        }
+        if (doctor.getD_pwd().length() < 6) {
+            return "医生密码不得低于 6 位";
+        }
+        if (isBlank(doctor.getD_name()) || !doctor.getD_name().matches("^[\\u4e00-\\u9fa5]{2,}$")) {
+            return "姓名至少 2 个汉字";
+        }
+        if (isBlank(doctor.getPro_title())
+                || !doctor.getPro_title().matches("^(助理医师|住院医师|主治医师|副主任医师|主任医师)$")) {
+            return "请选择医生职称";
+        }
+        if (isBlank(doctor.getGender()) || !("男".equals(doctor.getGender()) || "女".equals(doctor.getGender()))) {
+            return "请选择性别";
+        }
+        if (doctor.getAge() == null || doctor.getAge() < 0 || doctor.getAge() > 150) {
+            return "年龄不得低于 0 岁且不得超过 150 岁";
+        }
+        if (isBlank(doctor.getPhone()) || !doctor.getPhone().matches("^1[3-9]\\d{9}$")) {
+            return "请输入正确的 11 位手机号码";
+        }
+        if (isBlank(doctor.getEmail())
+                || !doctor.getEmail().matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+            return "请输入正确的邮箱地址";
+        }
+        if (isBlank(doctor.getId_card()) || !isValidIdCard(doctor.getId_card())) {
+            return "身份证号不合规，请检查后重新输入";
+        }
+        return null;
+    }
+
+    // 18 位身份证校验：格式 + 出生日期 + 最后一位校验码（GB 11643-1999）
+    private boolean isValidIdCard(String idCard) {
+        if (!idCard.matches("^\\d{17}[\\dXx]$")) {
+            return false;
+        }
+        String birthday = idCard.substring(6, 14);
+        try {
+            java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyyMMdd");
+            sdf.setLenient(false);
+            sdf.parse(birthday);
+        } catch (java.text.ParseException e) {
+            return false;
+        }
+        int[] weight = {7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2};
+        char[] checkCode = {'1', '0', 'X', '9', '8', '7', '6', '5', '4', '3', '2'};
+        int sum = 0;
+        for (int i = 0; i < 17; i++) {
+            sum += (idCard.charAt(i) - '0') * weight[i];
+        }
+        return checkCode[sum % 11] == Character.toUpperCase(idCard.charAt(17));
+    }
+
+    // 判断字符串是否为空（null 或只有空白字符）
+    private boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
+    }
+
+    // 列表地址：无查询条件时不拼接 keyword 路径
+    private String listUrl(Integer pageNum, String keyword) {
+        return "/doctor/getDoctorPage/" + pageNum + pathKeyword(keyword) + ".do";
+    }
+
+    // 编辑页地址：同样保留查询条件
+    private String editUrl(Integer d_id, Integer pageNum, String keyword) {
+        return "/doctor/getDoctorById/" + d_id + "/" + pageNum + pathKeyword(keyword) + ".do";
+    }
+
+    // 把查询条件编码成路径片段（中文需要 URL 编码，空格用 %20 而不是 +）
+    private String pathKeyword(String keyword) {
+        if (isBlank(keyword)) {
+            return "";
+        }
+        try {
+            return "/" + java.net.URLEncoder.encode(keyword.trim(), "UTF-8").replace("+", "%20");
+        } catch (java.io.UnsupportedEncodingException e) {
+            return "";
+        }
+    }
+
+    // ==================== 医生管理：照片上传 ====================
+
+    // 上传结果：成功时 path/target/localCopy 有值，失败时 error 有值
+    private static class PhotoUpload {
+        String path;
+        File target;
+        File localCopy;
+        String error;
+    }
+
+    /**
+     * 校验并保存上传的照片：保存到 webapp/upload，同时在项目源码目录留一份副本。
+     */
+    private PhotoUpload savePhoto(MultipartFile photofile, HttpServletRequest request) {
+        PhotoUpload result = new PhotoUpload();
+        if (photofile == null || photofile.isEmpty()) {
+            result.error = "请选择个人照片";
+            return result;
+        }
+        String originalName = photofile.getOriginalFilename();
+        String ext = "";
+        if (originalName != null && originalName.lastIndexOf('.') > -1) {
+            ext = originalName.substring(originalName.lastIndexOf('.')).toLowerCase();
+        }
+        if (!PHOTO_EXT.contains(ext)) {
+            result.error = "照片只支持 jpg、jpeg、png、gif、bmp、webp 格式";
+            return result;
+        }
+        String uploadPath = request.getServletContext().getRealPath(UPLOAD_DIR);
+        if (uploadPath == null) {
+            result.error = "上传目录不可用，请检查服务器部署方式";
+            return result;
+        }
+        File dir = new File(uploadPath);
+        if (!dir.exists() && !dir.mkdirs()) {
+            result.error = "上传目录创建失败，请联系管理员";
+            return result;
+        }
+        String fileName = UUID.randomUUID().toString().replace("-", "") + ext;
+        File target = new File(dir, fileName);
+        try {
+            photofile.transferTo(target);
+            result.path = UPLOAD_DIR + "/" + fileName;
+            result.target = target;
+            result.localCopy = copyToLocalProject(target, fileName, uploadPath);
+        } catch (Exception e) {
+            result.error = "照片上传失败，请重试";
+        }
+        return result;
+    }
+
+    // 新增/修改失败时删除刚上传的照片，避免留下垃圾文件
+    private void deletePhoto(PhotoUpload upload) {
+        if (upload == null) {
+            return;
+        }
+        if (upload.target != null) {
+            upload.target.delete();
+        }
+        if (upload.localCopy != null) {
+            upload.localCopy.delete();
+        }
     }
 
     // ==================== 本地项目文件夹副本 ====================
