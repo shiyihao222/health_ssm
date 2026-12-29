@@ -81,4 +81,19 @@ public interface MessageMapper {
             "VALUES (#{uid}, #{d_id}, #{ask}, #{reply}, #{isreply}, #{addtime}, #{updatetime})")
     @Options(useGeneratedKeys = true, keyProperty = "id", keyColumn = "id")
     int insertMessage(Message message);
+
+    /**
+     * 查询某位医生回复过的全部问答记录（带提问用户和回复医生信息），
+     * 按回复时间倒序，用于医生AI分析。
+     */
+    @Select("SELECT m.id, m.uid AS m_uid, m.d_id AS m_d_id, m.ask, m.reply, m.isreply, " +
+            "m.addtime, m.updatetime, u.uid AS u_uid, u.account AS u_account, u.name AS u_name, " +
+            "d.d_id AS d_d_id, d.d_name " +
+            "FROM message m " +
+            "LEFT JOIN user u ON m.uid = u.uid " +
+            "LEFT JOIN doctor d ON m.d_id = d.d_id " +
+            "WHERE m.d_id = #{d_id} " +
+            "ORDER BY m.updatetime DESC, m.id DESC")
+    @ResultMap("messageWithUserAndDoctorMap")
+    List<Message> selectByDoctorId(@Param("d_id") Integer d_id);
 }

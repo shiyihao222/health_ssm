@@ -113,4 +113,13 @@ public class MessageServiceImpl implements MessageService {
         message.setAsk(message.getAsk().trim());
         return messageMapper.insertMessage(message) > 0;
     }
+
+    @Override
+    public List<Message> getMessageByDoctorId(Integer d_id) {
+        // 业务判断：医生编号不合法时返回空集合，避免无意义的查询
+        if (d_id == null || d_id <= 0) {
+            return java.util.Collections.emptyList();
+        }
+        return messageMapper.selectByDoctorId(d_id);
+    }
 }

@@ -1,5 +1,6 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" isELIgnored="false" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
 <html>
 <head>
     <title>医生AI分析</title>
@@ -208,6 +209,65 @@
             text-align: center;
             padding-top: 4px;
         }
+
+        /* 医生工作分析：分析依据的原始数据 */
+        .data-summary {
+            margin-bottom: 14px;
+        }
+
+        .data-title {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .data-sub {
+            margin-bottom: 10px;
+        }
+
+        .data-sub-title {
+            font-size: 13px;
+            font-weight: bold;
+            color: #444;
+            margin-bottom: 5px;
+        }
+
+        .data-count {
+            margin-left: 6px;
+            font-size: 12px;
+            font-weight: normal;
+            color: #999;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        .data-table th {
+            background: #f7fbfb;
+            color: #666;
+            font-weight: normal;
+            text-align: left;
+            padding: 5px 7px;
+            border: 1px solid #e6eeee;
+            white-space: nowrap;
+        }
+
+        .data-table td {
+            padding: 5px 7px;
+            border: 1px solid #e6eeee;
+            color: #333;
+            word-break: break-word;
+            vertical-align: top;
+        }
+
+        .data-empty {
+            font-size: 12px;
+            color: #999;
+            padding: 2px 0;
+        }
     </style>
 </head>
 <body>
@@ -236,7 +296,7 @@
                 <c:out value="${doctor.gender}"/> · ${doctor.age} 岁 ·
                 <c:out value="${doctor.pro_title}"/>
             </div>
-            <div class="user-note">AI 将根据身份证号解析出生地、出生日期，并结合头像生成面相分析。</div>
+            <div class="user-note">AI 将根据身份证号解析出生地、出生日期，结合头像生成面相分析，并结合其做出的健康评估和回复的问答记录分析工作情况。</div>
         </div>
     </div>
 
@@ -306,8 +366,95 @@
         <pre class="ai-content" id="aiContent"></pre>
     </div>
 
+    <%-- 三、AI医生工作分析 --%>
+    <div class="card">
+        <div class="ai-head">
+            <span class="section-title" style="margin-bottom:0;">三、AI 医生工作分析</span>
+            <span class="ai-mode" id="waMode">AI医生工作分析</span>
+        </div>
+
+        <%-- 分析依据：展示健康评估和问答回复的数量与最近几条原始数据 --%>
+        <div class="data-summary">
+            <div class="data-title">
+                分析依据：健康评估 ${pingguCount} 条 · 问答回复 ${messageCount} 条（下方展示各类最近 3 条）
+            </div>
+
+            <div class="data-sub">
+                <div class="data-sub-title">健康评估记录<span class="data-count">共 ${pingguCount} 条</span></div>
+                <c:choose>
+                    <c:when test="${empty pingguList}">
+                        <div class="data-empty">暂无健康评估记录</div>
+                    </c:when>
+                    <c:otherwise>
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th style="width: 120px;">记录时间</th>
+                                <th style="width: 70px;">用户</th>
+                                <th style="width: 70px;">健康状态</th>
+                                <th>诊断报告</th>
+                                <th>分析</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <c:forEach items="${pingguList}" var="pg" varStatus="s">
+                                <c:if test="${s.index < 3}">
+                                    <tr>
+                                        <td><fmt:formatDate value="${pg.record_time}" pattern="yyyy-MM-dd HH:mm"/></td>
+                                        <td><c:out value="${pg.user.name}"/></td>
+                                        <td><c:out value="${pg.physical_state}"/></td>
+                                        <td><c:out value="${pg.diagnostic_report}"/></td>
+                                        <td><c:out value="${pg.analyse}"/></td>
+                                    </tr>
+                                </c:if>
+                            </c:forEach>
+                            </tbody>
+                        </table>
+                    </c:otherwise>
+                </c:choose>
+            </div>
+
+            <div class="data-sub">
+                <div class="data-sub-title">问答回复记录<span class="data-count">共 ${messageCount} 条</span></div>
+                <c:choose>
+                    <c:when test="${empty messageList}">
+                        <div class="data-empty">暂无问答回复记录</div>
+                    </c:when>
+                    <c:otherwise>
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th style="width: 120px;">回复时间</th>
+                                <th style="width: 70px;">用户</th>
+                                <th>提问</th>
+                                <th>回复</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <c:forEach items="${messageList}" var="m" varStatus="s">
+                                <c:if test="${s.index < 3}">
+                                    <tr>
+                                        <td><fmt:formatDate value="${m.updatetime}" pattern="yyyy-MM-dd HH:mm"/></td>
+                                        <td><c:out value="${m.user.name}"/></td>
+                                        <td><c:out value="${m.ask}"/></td>
+                                        <td><c:out value="${m.reply}"/></td>
+                                    </tr>
+                                </c:if>
+                            </c:forEach>
+                            </tbody>
+                        </table>
+                    </c:otherwise>
+                </c:choose>
+            </div>
+        </div>
+
+        <div class="ai-loading" id="waLoading">AI 正在结合健康评估记录和问答回复记录分析医生工作情况，请稍候...</div>
+        <div class="ai-message" id="waMessage"></div>
+        <pre class="ai-content" id="waContent"></pre>
+    </div>
+
     <div class="btn-line">
-        <button type="button" class="layui-btn" id="aiBtn" onclick="faceAnalyze()">
+        <button type="button" class="layui-btn" id="aiBtn" onclick="reanalyzeAll()">
             <i class="layui-icon">&#xe63a;</i>重新分析
         </button>
         <button type="button" class="layui-btn layui-btn-primary" onclick="closePage()">关闭</button>
@@ -323,6 +470,24 @@
     var hasPhoto = ${hasPhoto == true};
     // 防止重复请求导致重复调用大模型
     var aiLoading = false;
+    // 医生工作分析是否正在请求
+    var waRequesting = false;
+
+    // 根据两个分析请求的状态统一控制“重新分析”按钮是否禁用
+    // 注意：本页用的是 jQuery 1.3.2，没有 .prop()，禁用按钮要用 .attr()
+    function updateBtnState() {
+        if (aiLoading || waRequesting) {
+            $("#aiBtn").attr("disabled", "disabled").addClass("layui-btn-disabled");
+        } else {
+            $("#aiBtn").removeAttr("disabled").removeClass("layui-btn-disabled");
+        }
+    }
+
+    // 点击“重新分析”：面相分析和医生工作分析都重新生成
+    function reanalyzeAll() {
+        faceAnalyze();
+        workAnalyze();
+    }
 
     // 调用 AI 面相分析接口（页面打开时自动调用，点击“重新分析”也会调用）
     function faceAnalyze() {
@@ -337,8 +502,7 @@
             return;
         }
         aiLoading = true;
-        // 注意：本页用的是 jQuery 1.3.2，没有 .prop()，禁用按钮要用 .attr()
-        $("#aiBtn").attr("disabled", "disabled").addClass("layui-btn-disabled");
+        updateBtnState();
         $("#aiLoading").show();
         $("#aiMessage").hide().text("");
         $("#aiContent").text("");
@@ -349,7 +513,7 @@
             timeout: 120000,
             success: function (data) {
                 aiLoading = false;
-                $("#aiBtn").removeAttr("disabled").removeClass("layui-btn-disabled");
+                updateBtnState();
                 $("#aiLoading").hide();
                 $("#aiMode").text(data.mode ? data.mode : "AI面相分析");
                 if (data.message != null && data.message !== "") {
@@ -357,15 +521,56 @@
                 } else {
                     $("#aiMessage").hide().text("");
                 }
-                $("#aiContent").text(data.content ? data.content : "没有获取到面相分析内容...");
+                $("#aiContent").text(data.content ? data.content
+                    : (data.message ? "" : "没有获取到面相分析内容..."));
             },
             error: function () {
                 aiLoading = false;
-                $("#aiBtn").removeAttr("disabled").removeClass("layui-btn-disabled");
+                updateBtnState();
                 $("#aiLoading").hide();
                 $("#aiMode").text("AI面相分析");
                 $("#aiMessage").text("AI面相分析请求失败，请稍后重试...").show();
                 $("#aiContent").text("");
+            }
+        });
+    }
+
+    // 调用 AI 医生工作分析接口（根据健康评估记录和问答回复记录分析医生工作情况）
+    function workAnalyze() {
+        if (waRequesting) {
+            return;
+        }
+        waRequesting = true;
+        updateBtnState();
+        $("#waLoading").show();
+        $("#waMessage").hide().text("");
+        $("#waContent").text("");
+        $.ajax({
+            type: "post",
+            url: contextPath + "/doctor/workAnalyze/" + dId + ".do",
+            dataType: "json",
+            timeout: 120000,
+            success: function (data) {
+                waRequesting = false;
+                updateBtnState();
+                $("#waLoading").hide();
+                $("#waMode").text(data.mode ? data.mode : "AI医生工作分析");
+                if (data.message != null && data.message !== "") {
+                    $("#waMessage").text(data.message).show();
+                } else {
+                    $("#waMessage").hide().text("");
+                }
+                // 有错误提示且没有正文时不显示占位文字，避免与提示信息重复
+                $("#waContent").text(data.content ? data.content
+                    : (data.message ? "" : "没有获取到医生工作分析内容..."));
+            },
+            error: function () {
+                waRequesting = false;
+                updateBtnState();
+                $("#waLoading").hide();
+                $("#waMode").text("AI医生工作分析");
+                $("#waMessage").text("AI医生工作分析请求失败，请稍后重试...").show();
+                $("#waContent").text("");
             }
         });
     }
@@ -383,9 +588,9 @@
         window.location.href = contextPath + '/doctor/getDoctorPage/1.do';
     }
 
-    // 页面打开后自动分析一次
+    // 页面打开后自动分析一次：面相分析 + 医生工作分析
     $(function () {
-        faceAnalyze();
+        reanalyzeAll();
     });
 </script>
 </body>

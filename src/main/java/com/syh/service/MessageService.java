@@ -24,4 +24,7 @@ public interface MessageService {
     // 新增问答记录：用户必须存在，问题描述必填且不超过 100 字，提问时间必填；
     // 已回复时医生、回复内容、回复时间必填，未回复时这三项忽略并存空
     boolean addMessage(Message message);
+
+    // 查询某位医生回复过的全部问答记录（按回复时间倒序），用于医生AI分析
+    java.util.List<Message> getMessageByDoctorId(Integer d_id);
 }

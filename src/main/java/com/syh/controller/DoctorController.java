@@ -5,8 +5,12 @@ import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.github.pagehelper.PageInfo;
 import com.syh.pojo.Doctor;
+import com.syh.pojo.JkPinggu;
+import com.syh.pojo.Message;
 import com.syh.service.AIDiagnosisService;
 import com.syh.service.DoctorService;
+import com.syh.service.JkPingguService;
+import com.syh.service.MessageService;
 import com.syh.util.IdCardUtil;
 import org.apache.commons.io.FileUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -84,9 +88,17 @@ public class DoctorController {
     @Autowired
     private DoctorService doctorService;
 
-    // AI 诊断业务：面相分析调用多模态大模型
+    // AI 诊断业务：面相分析调用多模态大模型，工作分析调用文本大模型
     @Autowired
     private AIDiagnosisService aiDiagnosisService;
+
+    // 健康评估业务：医生AI分析时读取该医生做出的健康评估记录
+    @Autowired
+    private JkPingguService jkPingguService;
+
+    // 问答记录业务：医生AI分析时读取该医生回复过的问答记录
+    @Autowired
+    private MessageService messageService;
 
     // ==================== 医生注册 ====================
 
@@ -423,12 +435,13 @@ public class DoctorController {
         return result.toJSONString();
     }
 
-    // ==================== 医生管理：AI分析（身份证解析 + 面相分析） ====================
+    // ==================== 医生管理：AI分析（身份证解析 + 面相分析 + 工作分析） ====================
 
     /**
      * 打开医生AI分析页面（医生列表中以弹层 iframe 打开）。
      * 页面展示身份证号解析出的出生地、出生日期、性别、年龄，
-     * 并自动通过 AJAX 调用 POST /doctor/aiAnalyze/{d_id}.do 获取面相分析。
+     * 并自动通过 AJAX 调用 POST /doctor/aiAnalyze/{d_id}.do 获取面相分析、
+     * POST /doctor/workAnalyze/{d_id}.do 获取基于健康评估和问答回复的医生工作分析。
      */
     @GetMapping("/aiAnalyze/{d_id}.do")
     public String toAiAnalyze(@PathVariable Integer d_id, Model model, HttpServletRequest request) {
@@ -440,6 +453,14 @@ public class DoctorController {
         model.addAttribute("photoUrl", photoUrl(doctor));
         model.addAttribute("hasPhoto", resolveAvatarFile(doctor, request) != null);
         model.addAttribute("idInfo", IdCardUtil.analyze(doctor.getId_card()));
+
+        // 医生工作分析的数据来源：该医生做出的健康评估、回复过的问答记录（均按时间倒序）
+        List<JkPinggu> pingguList = jkPingguService.getJkPingguByDoctorId(d_id);
+        List<Message> messageList = messageService.getMessageByDoctorId(d_id);
+        model.addAttribute("pingguList", pingguList);
+        model.addAttribute("messageList", messageList);
+        model.addAttribute("pingguCount", pingguList.size());
+        model.addAttribute("messageCount", messageList.size());
         return "aDoctor_ai";
     }
 
@@ -470,6 +491,27 @@ public class DoctorController {
             }
         }
         return JSON.toJSONString(aiDiagnosisService.faceAnalysis(doctor, photoDataUrl));
+    }
+
+    /**
+     * 医生AI工作分析接口（AJAX）：
+     * 读取该医生做出的健康评估和回复过的问答记录，调用大模型分析其工作情况，返回 JSON。
+     */
+    @PostMapping(value = "/workAnalyze/{d_id}.do", produces = "application/json;charset=UTF-8")
+    @ResponseBody
+    public String workAnalyze(@PathVariable Integer d_id) {
+        JSONObject fail = new JSONObject();
+        fail.put("mode", "AI医生工作分析");
+        fail.put("content", "");
+        Doctor doctor = (d_id == null || d_id <= 0) ? null : doctorService.getDoctorById(d_id);
+        if (doctor == null) {
+            fail.put("success", false);
+            fail.put("message", "医生不存在，无法进行AI医生工作分析。");
+            return fail.toJSONString();
+        }
+        return JSON.toJSONString(aiDiagnosisService.doctorWorkAnalysis(doctor,
+                jkPingguService.getJkPingguByDoctorId(d_id),
+                messageService.getMessageByDoctorId(d_id)));
     }
 
     // 头像访问路径：http(s) 或 / 开头直接使用，否则拼 /upload/

@@ -83,4 +83,13 @@ public class JkPingguServiceImpl implements JkPingguService {
         List<JkPinggu> list = jkPingguMapper.selectPageWithUser(condition);
         return new PageInfo<>(list);
     }
+
+    @Override
+    public List<JkPinggu> getJkPingguByDoctorId(Integer d_id) {
+        // 业务判断：医生编号不合法时返回空集合，避免无意义的查询
+        if (d_id == null || d_id <= 0) {
+            return java.util.Collections.emptyList();
+        }
+        return jkPingguMapper.selectByDoctorId(d_id);
+    }
 }

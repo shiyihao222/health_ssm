@@ -100,4 +100,20 @@ public interface JkPingguMapper {
             "</script>"})
     @ResultMap("pingguWithUserAndDoctorMap")
     List<JkPinggu> selectPageWithUser(@Param("name") String name);
+
+    /**
+     * 查询某位医生做出的全部健康评估（带所属用户和诊断医生信息），
+     * 按记录时间倒序，用于医生AI分析。
+     */
+    @Select("SELECT p.id, p.addtime, p.uid AS p_uid, p.d_id AS p_d_id, p.physical_state, " +
+            "p.diagnostic_report, p.analyse, p.record_time, " +
+            "u.uid AS u_uid, u.name AS u_name, " +
+            "d.d_id AS d_d_id, d.d_name " +
+            "FROM jk_pinggu p " +
+            "LEFT JOIN user u ON p.uid = u.uid " +
+            "LEFT JOIN doctor d ON p.d_id = d.d_id " +
+            "WHERE p.d_id = #{d_id} " +
+            "ORDER BY p.record_time DESC, p.id DESC")
+    @ResultMap("pingguWithUserAndDoctorMap")
+    List<JkPinggu> selectByDoctorId(@Param("d_id") Integer d_id);
 }

@@ -25,4 +25,7 @@ public interface JkPingguService {
 
     // 分页条件查询：name 为用户姓名（模糊），传 null 或空串查询全部
     PageInfo<JkPinggu> getJkPingguPage(int pageNum, int pageSize, String name);
+
+    // 查询某位医生做出的全部健康评估（按记录时间倒序），用于医生AI分析
+    java.util.List<JkPinggu> getJkPingguByDoctorId(Integer d_id);
 }

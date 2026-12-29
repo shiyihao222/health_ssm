@@ -5,7 +5,9 @@ import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.syh.pojo.Doctor;
 import com.syh.pojo.EatRecord;
+import com.syh.pojo.JkPinggu;
 import com.syh.pojo.JkXinxi;
+import com.syh.pojo.Message;
 import com.syh.pojo.SportRecord;
 import com.syh.pojo.User;
 import com.syh.service.AIDiagnosisService;
@@ -88,6 +90,23 @@ public class AIDiagnosisServiceImpl implements AIDiagnosisService {
     private static final int HEALTH_PROMPT_LIMIT = 5;
     private static final int EAT_PROMPT_LIMIT = 7;
     private static final int SPORT_PROMPT_LIMIT = 7;
+
+    // 医生工作分析的系统提示词:根据医生做出的健康评估和回复的问答记录评估其工作情况
+    private static final String DOCTOR_WORK_SYSTEM_PROMPT =
+            "你是一名医院医疗质量管理和全科医学顾问。" +
+                    "请根据医生的基本信息、该医生做出的健康评估记录(健康状态、诊断报告、分析)" +
+                    "和该医生回复过的用户问答记录(提问内容、回复内容、回复时间)," +
+                    "分析该医生的工作情况,输出:整体工作概况、健康评估情况分析、" +
+                    "问答回复情况分析、存在不足与风险提示和改进建议。" +
+                    "要求:结论必须结合给出的具体记录和数据进行归纳,例如健康状态分布、" +
+                    "评估与回复的针对性、规范性和完整性;" +
+                    "记录缺失或过少时如实说明,不要编造不存在的记录;" +
+                    "内容客观、专业、可执行,对事不对人;使用纯文本分点表述,不要使用Markdown符号;" +
+                    "不要对用户做出确定性的疾病诊断,并提醒分析结果仅供参考、不能替代医院质控和面诊。";
+
+    // 医生工作分析时，提示词里每类记录最多带入的条数（最近的在最前面）
+    private static final int PINGGU_PROMPT_LIMIT = 5;
+    private static final int MESSAGE_PROMPT_LIMIT = 7;
 
     // 调用大模型的处理方法:
     @Override
@@ -264,6 +283,116 @@ public class AIDiagnosisServiceImpl implements AIDiagnosisService {
         result.put("content", content);
         result.put("message", message);
         return result;
+    }
+
+    /**
+     * 根据医生做出的健康评估记录和回复过的问答记录，调用大模型分析该医生的工作情况
+     */
+    @Override
+    public Map<String, Object> doctorWorkAnalysis(Doctor doctor, List<JkPinggu> pingguList,
+                                                  List<Message> messageList) {
+        Map<String, Object> result = new HashMap<String, Object>();
+        String content = "";
+        String message = "";
+
+        boolean hasPinggu = pingguList != null && !pingguList.isEmpty();
+        boolean hasMessage = messageList != null && !messageList.isEmpty();
+
+        // 第一步：判断医生、记录和大模型配置是否有效
+        if (doctor == null) {
+            message = "医生不存在，无法进行AI医生工作分析。";
+        } else if (isBlank(apiUrl) || isBlank(apiKey)) {
+            message = "尚未配置AI大模型的接口地址和密钥(ai.properties),不能使用AI医生工作分析功能。";
+        } else if (!hasPinggu && !hasMessage) {
+            message = "该医生暂无健康评估记录和问答回复记录，无法进行医生工作分析。";
+        } else {
+            // 向大模型发送纯文本请求
+            try {
+                String reply = requestAi(buildDoctorWorkPrompt(doctor, pingguList, messageList),
+                        null, DOCTOR_WORK_SYSTEM_PROMPT);
+                if (isBlank(reply)) {
+                    message = "大模型未返回医生工作分析内容，请稍后重试。";
+                } else {
+                    content = reply;
+                }
+            } catch (Exception e) {
+                message = "大模型响应失败：" + (isBlank(e.getMessage()) ? e.getClass().getSimpleName() : e.getMessage());
+            }
+        }
+
+        // 是否成功、分析模式、分析内容、提示或错误信息
+        result.put("success", !isBlank(content));
+        result.put("mode", "AI医生工作分析");
+        result.put("content", content);
+        result.put("message", message);
+        return result;
+    }
+
+    // 根据医生的基本信息、健康评估记录和问答回复记录组装提示词
+    private String buildDoctorWorkPrompt(Doctor doctor, List<JkPinggu> pingguList,
+                                         List<Message> messageList) {
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm");
+        List<JkPinggu> pinggu = pingguList == null ? Collections.<JkPinggu>emptyList() : pingguList;
+        List<Message> messages = messageList == null ? Collections.<Message>emptyList() : messageList;
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("请根据以下医生的基本信息、其做出的健康评估记录和回复过的问答记录，分析该医生的工作情况:\n");
+
+        // 医生基本信息
+        sb.append("\n【医生基本信息】\n");
+        sb.append("姓名: ").append(isBlank(doctor.getD_name()) ? "未知" : doctor.getD_name()).append("\n");
+        sb.append("职称: ").append(isBlank(doctor.getPro_title()) ? "未知" : doctor.getPro_title()).append("\n");
+        sb.append("性别: ").append(isBlank(doctor.getGender()) ? "未知" : doctor.getGender()).append("\n");
+        sb.append("年龄: ").append(doctor.getAge() == null ? "未知" : doctor.getAge() + "岁").append("\n");
+
+        // 健康评估记录（最多取最近 PINGGU_PROMPT_LIMIT 条）
+        sb.append("\n【健康评估记录】共 ").append(pinggu.size()).append(" 条");
+        if (pinggu.isEmpty()) {
+            sb.append("（暂无记录）\n");
+        } else {
+            int limit = Math.min(pinggu.size(), PINGGU_PROMPT_LIMIT);
+            sb.append("，以下为最近 ").append(limit).append(" 条:\n");
+            for (int i = 0; i < limit; i++) {
+                JkPinggu pg = pinggu.get(i);
+                String userName = (pg.getUser() == null) ? null : pg.getUser().getName();
+                sb.append("第").append(i + 1).append("条 用户: ").append(safe(userName, "未知"));
+                sb.append("，记录时间: ")
+                        .append(pg.getRecord_time() == null ? "未知" : sdf.format(pg.getRecord_time()));
+                sb.append("，健康状态: ").append(safe(pg.getPhysical_state(), "未填"));
+                sb.append("，诊断报告: ").append(safe(pg.getDiagnostic_report(), "未填"));
+                sb.append("，分析: ").append(safe(pg.getAnalyse(), "未填")).append("\n");
+            }
+        }
+
+        // 问答回复记录（最多取最近 MESSAGE_PROMPT_LIMIT 条）
+        sb.append("\n【问答回复记录】共 ").append(messages.size()).append(" 条");
+        if (messages.isEmpty()) {
+            sb.append("（暂无记录）\n");
+        } else {
+            int limit = Math.min(messages.size(), MESSAGE_PROMPT_LIMIT);
+            sb.append("，以下为最近 ").append(limit).append(" 条:\n");
+            for (int i = 0; i < limit; i++) {
+                Message msg = messages.get(i);
+                String userName = (msg.getUser() == null) ? null : msg.getUser().getName();
+                sb.append("第").append(i + 1).append("条 用户: ").append(safe(userName, "未知"));
+                sb.append("，提问时间: ")
+                        .append(msg.getAddtime() == null ? "未知" : sdf.format(msg.getAddtime()));
+                sb.append("，提问: ").append(safe(msg.getAsk(), "未填"));
+                sb.append("，回复: ").append(safe(msg.getReply(), "未填"));
+                sb.append("，回复时间: ")
+                        .append(msg.getUpdatetime() == null ? "未知" : sdf.format(msg.getUpdatetime())).append("\n");
+            }
+        }
+
+        // 输出要求
+        sb.append("\n请综合以上记录，对该医生的工作情况进行分析，按以下部分输出:\n");
+        sb.append("1. 整体工作概况（评估与问答回复的总量、涉及用户数）\n");
+        sb.append("2. 健康评估情况分析（健康状态分布、诊断报告与分析的针对性、规范性、完整性）\n");
+        sb.append("3. 问答回复情况分析（回复内容的针对性、专业性、完整性以及提问与回复时间的间隔）\n");
+        sb.append("4. 存在不足与风险提示\n");
+        sb.append("5. 改进建议\n");
+        sb.append("要求:结论要结合具体记录，记录缺失时请注明，不要编造记录，不要对用户给出确定性诊断。");
+        return sb.toString();
     }
 
     // 根据用户的基本信息、健康信息、饮食记录和运动记录组装提示词

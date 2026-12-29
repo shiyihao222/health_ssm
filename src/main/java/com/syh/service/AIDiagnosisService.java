@@ -2,7 +2,9 @@ package com.syh.service;
 
 import com.syh.pojo.Doctor;
 import com.syh.pojo.EatRecord;
+import com.syh.pojo.JkPinggu;
 import com.syh.pojo.JkXinxi;
+import com.syh.pojo.Message;
 import com.syh.pojo.SportRecord;
 import com.syh.pojo.User;
 
@@ -65,4 +67,17 @@ public interface AIDiagnosisService {
      */
     Map<String, Object> patientAnalysis(User user, List<JkXinxi> healthList,
                                         List<EatRecord> eatList, List<SportRecord> sportList);
+
+    /**
+     * 根据医生做出的健康评估记录和回复过的问答记录，
+     * 调用大模型分析该医生的工作情况（评估质量、回复质量、不足与建议）。
+     *
+     * @param doctor      医生（提供姓名、性别、年龄、职称等基本信息）
+     * @param pingguList  该医生做出的健康评估（按记录时间倒序，可为空）
+     * @param messageList 该医生回复过的问答记录（按回复时间倒序，可为空）
+     * @return 分析结果，包含 success（是否成功）、mode（分析模式）、
+     *         content（医生工作分析内容）、message（提示或错误信息）
+     */
+    Map<String, Object> doctorWorkAnalysis(Doctor doctor, List<JkPinggu> pingguList,
+                                           List<Message> messageList);
 }
