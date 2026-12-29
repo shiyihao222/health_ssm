@@ -92,4 +92,16 @@ public interface AIDiagnosisService {
      *         content（饮食分析内容）、message（提示或错误信息）
      */
     Map<String, Object> eatAnalysis(EatRecord record, User user, List<EatRecord> userEatList);
+
+    /**
+     * 根据单条运动记录（锻炼项目、锻炼时长、锻炼内容）并结合该用户近期的其他运动记录，
+     * 调用大模型分析该条运动记录的运动量合理性与健康影响。
+     *
+     * @param record        当前运动记录（包含锻炼项目、时长、内容、创建时间）
+     * @param user          该运动记录所属用户（提供姓名、性别、年龄等基本信息，可为空）
+     * @param userSportList 该用户的全部运动记录（按时间倒序，可为空；其中会排除当前记录）
+     * @return 分析结果，包含 success（是否成功）、mode（分析模式）、
+     *         content（运动分析内容）、message（提示或错误信息）
+     */
+    Map<String, Object> sportAnalysis(SportRecord record, User user, List<SportRecord> userSportList);
 }

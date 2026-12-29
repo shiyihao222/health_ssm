@@ -60,12 +60,19 @@
         var MAX_TEXT_LENGTH = 200;
 
         $(function () {
+            // 渲染用户下拉框（layui 会把原生 select 渲染成可搜索的下拉组件）
+            layui.use(['form'], function () {
+                layui.form.render('select');
+            });
+
             // 提交前做非空和长度校验
             $('#f_auto').submit(function () {
+                var uid = $.trim($('#uid').val());
                 var exerciseEvent = $.trim($('#exerciseEvent').val());
                 var exerciseContent = $.trim($('#exerciseContent').val());
                 var exerciseDuration = $.trim($('#exerciseDuration').val());
 
+                if (!uid) { alert('请选择用户'); return false; }
                 if (!exerciseEvent) { alert('请输入锻炼项目'); return false; }
                 if (!exerciseContent) { alert('请输入锻炼内容'); return false; }
                 if (!exerciseDuration) { alert('请输入锻炼时长'); return false; }
@@ -99,22 +106,17 @@
             <input type="hidden" value="${sport.id}" name="id" id="id" class="layui-input"/>
 
             <div class="layui-form-item">
-                <label for="user.uid" class="layui-form-label">
-                    <span class="">用户编号</span>
+                <label for="uid" class="layui-form-label">
+                    <span class="">用户</span>
                 </label>
                 <div class="layui-input-inline">
-                    <input type="text" id="user.uid" name="user.uid" autocomplete="off"
-                           value="${sport.uid}" class="layui-input" readonly>
-                </div>
-            </div>
-
-            <div class="layui-form-item">
-                <label for="user.name" class="layui-form-label">
-                    <span class="">用户姓名</span>
-                </label>
-                <div class="layui-input-inline">
-                    <input type="text" id="user.name" name="user.name" autocomplete="off"
-                           value="<c:out value='${sport.user.name}'/>" class="layui-input" readonly>
+                    <%-- 用户下拉选择：显示“编号 - 姓名”，提交值为用户编号，默认选中当前用户 --%>
+                    <select id="uid" name="uid" lay-search="">
+                        <option value="">请选择用户</option>
+                        <c:forEach items="${userList}" var="u">
+                            <option value="${u.uid}" <c:if test="${u.uid == sport.uid}">selected="selected"</c:if>><c:out value="${u.uid}"/> - <c:out value="${u.name}"/></option>
+                        </c:forEach>
+                    </select>
                 </div>
             </div>
 

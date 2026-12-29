@@ -1,9 +1,11 @@
 package com.syh.controller;
 
+import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.github.pagehelper.PageInfo;
 import com.syh.pojo.SportRecord;
 import com.syh.pojo.User;
+import com.syh.service.AIDiagnosisService;
 import com.syh.service.SportRecordService;
 import com.syh.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +23,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -43,6 +48,10 @@ public class SportRecordController {
 
     @Autowired
     private UserService userService;
+
+    // AI 诊断业务：运动记录的AI运动健康分析
+    @Autowired
+    private AIDiagnosisService aiDiagnosisService;
 
     /**
      * 分页查询运动记录（不带筛选条件）。
@@ -104,6 +113,8 @@ public class SportRecordController {
         }
         model.addAttribute("sport", sport);
         model.addAttribute("pageNum", pageNum);
+        // 编辑页的用户下拉选项（服务端渲染，当前用户默认选中）
+        model.addAttribute("userList", userService.getAllUser());
         // 回显筛选条件，编辑页的“返回”和提交后的跳转都要带上
         model.addAttribute("keyword", keyword == null ? "" : keyword);
         return "aSport_edit";
@@ -138,8 +149,8 @@ public class SportRecordController {
             return "redirect:" + listUrl(pageNum, keyword);
         }
 
-        // 编辑页的用户编号、用户姓名是只读的，表单字段名是 user.uid，
-        // 不会绑定到 sport.uid，这里沿用数据库里原来的用户，避免把 uid 改成 null
+        // 编辑页的用户是下拉选择，表单字段名是 uid；
+        // 若未选中用户导致 uid 为空，这里沿用数据库里原来的用户，避免把 uid 改成 null
         if (sport.getUid() == null) {
             SportRecord old = sportRecordService.getSportRecordWithUser(sport.getId());
             if (old != null) {
@@ -224,13 +235,81 @@ public class SportRecordController {
         record.setExerciseEvent(exerciseEvent.trim());
         record.setExerciseDuration(exerciseDuration.trim());
         record.setExerciseContent(exerciseContent.trim());
-        // addtime 由数据库字段默认值 CURRENT_TIMESTAMP 自动生成
+        // 创建时间由系统自动填入（不采用页面或请求里的时间）
+        record.setAddtime(new Date());
 
         // 用只插入非空字段的方法，避免把 addtime 显式写成 null
         boolean success = sportRecordService.addSportRecordSelective(record);
         result.put("success", success);
         result.put("msg", success ? "添加成功" : "添加失败，请稍后重试");
         return result.toJSONString();
+    }
+
+    // ==================== 运动记录管理：AI分析（AI运动健康分析） ====================
+
+    /**
+     * 打开运动记录AI分析页面（列表中以弹层 iframe 打开）。
+     * 页面展示本条运动记录详情和该用户近期的其他运动记录，
+     * 并自动通过 AJAX 调用 POST /sport/aiAnalyze/{id}.do 获取AI运动分析结果。
+     */
+    @GetMapping("/aiAnalyze/{id}.do")
+    public String toAiAnalyze(@PathVariable Integer id, Model model) {
+        SportRecord sport = (id == null || id <= 0) ? null : sportRecordService.getSportRecordWithUser(id);
+        if (sport == null) {
+            return "redirect:/sport/getSportRecordPage/1.do";
+        }
+        // 该用户的基本信息（用于展示和提示词，含性别、年龄）
+        User user = sport.getUid() == null ? null : userService.getUserById(sport.getUid().longValue());
+        // 该用户的其他运动记录（排除当前记录），供页面展示最近 3 条和分析参考
+        List<SportRecord> recentList = otherSportRecords(sport);
+        model.addAttribute("sport", sport);
+        model.addAttribute("user", user);
+        model.addAttribute("recentList", recentList);
+        model.addAttribute("recentCount", recentList.size());
+        return "aSport_ai";
+    }
+
+    /**
+     * 运动记录AI分析接口（AJAX）：
+     * 根据本条运动记录（锻炼项目、锻炼时长、锻炼内容）并结合该用户近期的其他运动记录，
+     * 调用大模型分析运动安排是否合理，返回 JSON。
+     */
+    @PostMapping(value = "/aiAnalyze/{id}.do", produces = "application/json;charset=UTF-8")
+    @ResponseBody
+    public String aiAnalyze(@PathVariable Integer id) {
+        SportRecord sport = (id == null || id <= 0) ? null : sportRecordService.getSportRecordWithUser(id);
+        if (sport == null) {
+            JSONObject fail = new JSONObject();
+            fail.put("success", false);
+            fail.put("mode", "AI运动分析");
+            fail.put("content", "");
+            fail.put("message", "运动记录不存在，无法进行AI运动分析。");
+            return fail.toJSONString();
+        }
+        User user = sport.getUid() == null ? null : userService.getUserById(sport.getUid().longValue());
+        return JSON.toJSONString(aiDiagnosisService.sportAnalysis(sport, user,
+                sportRecordService.getSportRecordsByUid(sport.getUid())));
+    }
+
+    // 查询该用户的其他运动记录（排除当前记录，按时间倒序）
+    private List<SportRecord> otherSportRecords(SportRecord current) {
+        List<SportRecord> result = new ArrayList<SportRecord>();
+        if (current == null || current.getUid() == null) {
+            return result;
+        }
+        List<SportRecord> all = sportRecordService.getSportRecordsByUid(current.getUid());
+        if (all == null) {
+            return result;
+        }
+        for (SportRecord r : all) {
+            if (r == null) {
+                continue;
+            }
+            if (current.getId() == null || !current.getId().equals(r.getId())) {
+                result.add(r);
+            }
+        }
+        return result;
     }
 
     /**

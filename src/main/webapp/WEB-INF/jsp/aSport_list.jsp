@@ -1,6 +1,7 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" isELIgnored="false" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <%
     // 筛选条件（用户姓名）：生成 URL 路径片段，供翻页、编辑、删除后的跳转复用
     Object sportKeywordAttr = request.getAttribute("keyword");
@@ -138,8 +139,8 @@
 
     <xblock>
         <button id="addAppartusBtn" class="layui-btn layui-btn-normal"> <i class="layui-icon">&#xe654;</i>添加</button>
-        <%-- 统计本页显示的条数，与健康信息管理一致 --%>
-        <span class="x-right" style="line-height:40px">共有数据： ${page.list.size()} 条</span>
+        <%-- 总条数 + 本页显示条数，与饮食记录、用户管理等列表一致 --%>
+        <span class="x-right" style="line-height:40px">共有数据： ${page.total} 条，本页显示 ${fn:length(page.list)} 条</span>
     </xblock>
 
     <%--表格数据--%>
@@ -167,6 +168,9 @@
                 <td><c:out value="${sport.exerciseContent}"/></td>
                 <td><c:out value="${sport.exerciseDuration}"/></td>
                 <td class="td-manage">
+                    <a title="AI分析" class="aiAnalyze" href="javascript:;" data-id="${sport.id}">
+                        <i class="layui-icon">&#xe63a;</i>
+                    </a>
                     <a title="编辑" class="updateEdit" href="javascript:;"
                        data-id="${sport.id}" data-page="${page.pageNum}">
                         <i class="layui-icon">&#xe642;</i>
@@ -221,7 +225,14 @@
                     </div>
                 </div>
 
-                <%-- 创建时间默认由数据库 CURRENT_TIMESTAMP 自动生成，不需要用户输入 --%>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">创建时间：</label>
+                    <div class="layui-input-block">
+                        <%-- 创建时间由系统在保存时自动填入，页面只做只读展示 --%>
+                        <input type="text" id="AddTime" name="AddTime" class="layui-input" readonly
+                               placeholder="系统自动填入">
+                    </div>
+                </div>
 
                 <div class="layui-form-item" style="text-align: center">
                     <div class="layui-input-block">
@@ -284,6 +295,11 @@
     }
 
     $(function () {
+        // 0. AI分析：点击后用 iframe 弹层打开运动记录AI分析页
+        $('.aiAnalyze').click(function () {
+            aiAnalyzeSport($(this).attr('data-id'));
+        });
+
         // 1. 编辑：确认后带着筛选条件跳到编辑页
         // 注意：页面用的是 jQuery 1.3.2，不支持 $(document).on(...) 和 .data() 读 data-*，
         // 所以直接给已有的行元素绑定 click，并用 attr 取值。
@@ -326,6 +342,8 @@
             if (currentIndex !== null) {
                 return; // 已经打开，避免重复弹层
             }
+            // 创建时间由系统在保存时自动生成，这里只做展示
+            $('#AddTime').val(nowText());
 
             $.ajax({
                 url: contextPath + '/user/getAllUser.do', // UserController.getAllUser()
@@ -349,7 +367,7 @@
             currentIndex = layer.open({
                 type: 1,                      // 弹框层级：1 表示页面层
                 title: '录入运动记录',         // 标题
-                area: ['500px', '540px'],     // 模态框大小
+                area: ['500px', '620px'],     // 模态框大小（增加创建时间一行后适当加高）
                 content: $('#addModal'),      // 模态框文本内容
                 // 关闭弹层后把模态框重新隐藏，避免表单残留在页面上
                 end: function () {
@@ -364,6 +382,16 @@
             form.render('select');
         });
     });
+
+    // 当前时间文本，用于模态框里的“创建时间”展示
+    function nowText() {
+        var now = new Date();
+        var pad = function (n) {
+            return n < 10 ? '0' + n : '' + n;
+        };
+        return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate())
+            + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+    }
 
     // 提交添加：非空 + 长度校验 + AJAX
     function submitAdd() {
@@ -435,6 +463,20 @@
             return;
         }
         window.location.href = listUrl(pageNum);
+    }
+
+    // 点击AI分析：用 iframe 弹层打开运动记录AI分析页
+    function aiAnalyzeSport(id) {
+        layui.use(['layer'], function () {
+            var layer = layui.layer;
+            layer.open({
+                type: 2,                    // iframe 层
+                title: 'AI运动分析',
+                area: ['860px', '720px'],
+                shadeClose: false,
+                content: contextPath + '/sport/aiAnalyze/' + id + '.do'
+            });
+        });
     }
 
     // 点击编辑：先弹出确认框，确定后发送根据id查询的请求（带筛选条件）
