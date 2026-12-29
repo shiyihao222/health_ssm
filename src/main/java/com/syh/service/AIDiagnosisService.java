@@ -80,4 +80,16 @@ public interface AIDiagnosisService {
      */
     Map<String, Object> doctorWorkAnalysis(Doctor doctor, List<JkPinggu> pingguList,
                                            List<Message> messageList);
+
+    /**
+     * 根据单条饮食记录（早餐、午餐、晚餐）并结合该用户近期的其他饮食记录，
+     * 调用大模型分析该条饮食记录的膳食结构合理性与健康影响。
+     *
+     * @param record       当前饮食记录（包含早餐、午餐、晚餐、创建时间）
+     * @param user         该饮食记录所属用户（提供姓名、性别、年龄等基本信息，可为空）
+     * @param userEatList  该用户的全部饮食记录（按时间倒序，可为空；其中会排除当前记录）
+     * @return 分析结果，包含 success（是否成功）、mode（分析模式）、
+     *         content（饮食分析内容）、message（提示或错误信息）
+     */
+    Map<String, Object> eatAnalysis(EatRecord record, User user, List<EatRecord> userEatList);
 }

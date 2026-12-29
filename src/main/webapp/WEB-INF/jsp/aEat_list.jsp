@@ -126,9 +126,9 @@
 </div>
 <div class="x-body">
     <div class="layui-row">
-        <%-- 条件查询：按用户编号（精确）或用户姓名（模糊）筛选，条件回显在输入框中 --%>
+        <%-- 条件查询：按用户姓名（模糊）或用户编号（精确）筛选，条件回显在输入框中 --%>
         <form class="layui-form layui-col-md12 x-so" id="searchForm">
-            <input class="layui-input" type="text" placeholder="请输入用户编号" name="uid" id="keyword"
+            <input class="layui-input" type="text" placeholder="请输入用户姓名" name="uid" id="keyword"
                    value="<c:out value='${keyword}'/>">
             <button class="layui-btn"  lay-submit="" lay-filter="search"><i class="layui-icon">&#xe615;</i></button>
         </form>
@@ -167,6 +167,9 @@
                 <td><c:out value="${eat.lunch}"/></td>
                 <td><c:out value="${eat.dinner}"/></td>
                 <td class="td-manage">
+                    <a title="AI分析" class="aiAnalyze" href="javascript:;" data-id="${eat.id}">
+                        <i class="layui-icon">&#xe63a;</i>
+                    </a>
                     <a title="编辑" class="updateEdit" href="javascript:;"
                        data-id="${eat.id}" data-page="${page.pageNum}">
                         <i class="layui-icon">&#xe642;</i>
@@ -191,10 +194,15 @@
             <form class="layui-form" id="addPatientForm" method="post">
 
                 <div class="layui-form-item">
-                    <label class="layui-form-label">用户编号：</label>
+                    <label class="layui-form-label">用户：</label>
                     <div class="layui-input-block">
-                        <input type="text" id="uid" name="user.uid" class="layui-input" placeholder="请输入用户编号">
-                        <span id="div"></span>
+                        <%-- 用户下拉选择：显示“编号 - 姓名”，提交值为用户编号 --%>
+                        <select id="uid" name="uid" class="layui-input">
+                            <option value="">请选择用户</option>
+                            <c:forEach items="${userList}" var="u">
+                                <option value="${u.uid}"><c:out value="${u.uid}"/> - <c:out value="${u.name}"/></option>
+                            </c:forEach>
+                        </select>
                     </div>
                 </div>
 
@@ -222,7 +230,9 @@
                 <div class="layui-form-item">
                     <label class="layui-form-label">创建时间：</label>
                     <div class="layui-input-block">
-                        <input type="text" id="AddTime" name="AddTime" class="layui-input">
+                        <%-- 创建时间由系统在保存时自动填入，页面只做只读展示 --%>
+                        <input type="text" id="AddTime" name="AddTime" class="layui-input" readonly
+                               placeholder="系统自动填入">
                     </div>
                 </div>
 
@@ -279,7 +289,12 @@
     }
 
     $(function () {
-        // 1. 编辑：确认后带着筛选条件跳到编辑页
+        // 1. AI分析：点击后用 iframe 弹层打开饮食记录AI分析页
+        $('.aiAnalyze').click(function () {
+            aiAnalyzeEat($(this).attr('data-id'));
+        });
+
+        // 2. 编辑：确认后带着筛选条件跳到编辑页
         // 注意：页面用的是 jQuery 1.3.2，不支持 $(document).on(...) 和 .data() 读 data-*，
         // 所以直接给已有的行元素绑定 click，并用 attr 取值。
         $('.updateEdit').click(function () {
@@ -340,10 +355,13 @@
                 end: function () {
                     $('#addModal').hide();
                     $('#addPatientForm')[0].reset();
+                    form.render('select'); // 重置下拉框的显示
                     currentLayer = null;
                     currentIndex = null;
                 }
             });
+            // 渲染用户下拉框（layui 会把原生 select 渲染成可点击的下拉组件）
+            form.render('select');
         });
     });
 
@@ -367,8 +385,7 @@
         var lunch = $.trim($('input[name="lunch"]').val());
         var dinner = $.trim($('input[name="dinner"]').val());
 
-        if (!uid) { alert('请输入用户编号'); return; }
-        if (!/^\d+$/.test(uid) || parseInt(uid, 10) <= 0) { alert('用户编号必须是正整数'); return; }
+        if (!uid) { alert('请选择用户'); return; }
         if (!breakfast) { alert('请输入早餐'); return; }
         if (!lunch) { alert('请输入午餐'); return; }
         if (!dinner) { alert('请输入晚餐'); return; }
@@ -419,6 +436,20 @@
             return;
         }
         window.location.href = listUrl(pageNum);
+    }
+
+    // 点击AI分析：用 iframe 弹层打开饮食记录AI分析页
+    function aiAnalyzeEat(id) {
+        layui.use(['layer'], function () {
+            var layer = layui.layer;
+            layer.open({
+                type: 2,                    // iframe 层
+                title: 'AI饮食分析',
+                area: ['860px', '720px'],
+                shadeClose: false,
+                content: contextPath + '/eat/aiAnalyze/' + id + '.do'
+            });
+        });
     }
 
     // 点击编辑：先弹出确认框，确定后发送根据id查询的请求（带筛选条件）

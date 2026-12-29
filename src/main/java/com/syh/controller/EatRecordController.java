@@ -1,9 +1,11 @@
 package com.syh.controller;
 
+import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.github.pagehelper.PageInfo;
 import com.syh.pojo.EatRecord;
 import com.syh.pojo.User;
+import com.syh.service.AIDiagnosisService;
 import com.syh.service.EatRecordService;
 import com.syh.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +23,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -43,6 +48,10 @@ public class EatRecordController {
 
     @Autowired
     private UserService userService;
+
+    // AI 诊断业务：饮食记录的AI饮食健康分析
+    @Autowired
+    private AIDiagnosisService aiDiagnosisService;
 
     /**
      * 分页查询饮食记录（不带筛选条件）。
@@ -104,6 +113,8 @@ public class EatRecordController {
         }
         model.addAttribute("eat", eat);
         model.addAttribute("pageNum", pageNum);
+        // 编辑页的用户下拉选项（服务端渲染，当前用户默认选中）
+        model.addAttribute("userList", userService.getAllUser());
         // 回显筛选条件，编辑页的“返回”和提交后的跳转都要带上
         model.addAttribute("keyword", keyword == null ? "" : keyword);
         return "aEat_edit";
@@ -214,13 +225,81 @@ public class EatRecordController {
         record.setBreakfast(breakfast.trim());
         record.setLunch(lunch.trim());
         record.setDinner(dinner.trim());
-        // addtime 由数据库字段默认值 CURRENT_TIMESTAMP 自动生成
+        // 创建时间由系统自动填入（不采用页面或请求里的时间）
+        record.setAddtime(new Date());
 
         // 用只插入非空字段的方法，避免把 addtime 显式写成 null
         boolean success = eatRecordService.addEatRecordSelective(record);
         result.put("success", success);
         result.put("msg", success ? "添加成功" : "添加失败，请稍后重试");
         return result.toJSONString();
+    }
+
+    // ==================== 饮食记录管理：AI分析（AI饮食健康分析） ====================
+
+    /**
+     * 打开饮食记录AI分析页面（列表中以弹层 iframe 打开）。
+     * 页面展示本条饮食记录详情和该用户近期的其他饮食记录，
+     * 并自动通过 AJAX 调用 POST /eat/aiAnalyze/{id}.do 获取AI饮食分析结果。
+     */
+    @GetMapping("/aiAnalyze/{id}.do")
+    public String toAiAnalyze(@PathVariable Integer id, Model model) {
+        EatRecord eat = (id == null || id <= 0) ? null : eatRecordService.getEatRecordWithUser(id);
+        if (eat == null) {
+            return "redirect:/eat/getEatRecordPage/1.do";
+        }
+        // 该用户的基本信息（用于展示和提示词，含性别、年龄）
+        User user = eat.getUid() == null ? null : userService.getUserById(eat.getUid().longValue());
+        // 该用户的其他饮食记录（排除当前记录），供页面展示最近 3 条和分析参考
+        List<EatRecord> recentList = otherEatRecords(eat);
+        model.addAttribute("eat", eat);
+        model.addAttribute("user", user);
+        model.addAttribute("recentList", recentList);
+        model.addAttribute("recentCount", recentList.size());
+        return "aEat_ai";
+    }
+
+    /**
+     * 饮食记录AI分析接口（AJAX）：
+     * 根据本条饮食记录（早、午、晚餐）并结合该用户近期的其他饮食记录，
+     * 调用大模型分析饮食结构是否合理，返回 JSON。
+     */
+    @PostMapping(value = "/aiAnalyze/{id}.do", produces = "application/json;charset=UTF-8")
+    @ResponseBody
+    public String aiAnalyze(@PathVariable Integer id) {
+        EatRecord eat = (id == null || id <= 0) ? null : eatRecordService.getEatRecordWithUser(id);
+        if (eat == null) {
+            JSONObject fail = new JSONObject();
+            fail.put("success", false);
+            fail.put("mode", "AI饮食分析");
+            fail.put("content", "");
+            fail.put("message", "饮食记录不存在，无法进行AI饮食分析。");
+            return fail.toJSONString();
+        }
+        User user = eat.getUid() == null ? null : userService.getUserById(eat.getUid().longValue());
+        return JSON.toJSONString(aiDiagnosisService.eatAnalysis(eat, user,
+                eatRecordService.getEatRecordsByUid(eat.getUid())));
+    }
+
+    // 查询该用户的其他饮食记录（排除当前记录，按时间倒序）
+    private List<EatRecord> otherEatRecords(EatRecord current) {
+        List<EatRecord> result = new ArrayList<EatRecord>();
+        if (current == null || current.getUid() == null) {
+            return result;
+        }
+        List<EatRecord> all = eatRecordService.getEatRecordsByUid(current.getUid());
+        if (all == null) {
+            return result;
+        }
+        for (EatRecord r : all) {
+            if (r == null) {
+                continue;
+            }
+            if (current.getId() == null || !current.getId().equals(r.getId())) {
+                result.add(r);
+            }
+        }
+        return result;
     }
 
     /**

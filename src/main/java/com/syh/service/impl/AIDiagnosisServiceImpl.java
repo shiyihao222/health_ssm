@@ -108,6 +108,21 @@ public class AIDiagnosisServiceImpl implements AIDiagnosisService {
     private static final int PINGGU_PROMPT_LIMIT = 5;
     private static final int MESSAGE_PROMPT_LIMIT = 7;
 
+    // 饮食记录AI分析的系统提示词:根据一条饮食记录和近期其他饮食记录评估膳食结构
+    private static final String EAT_SYSTEM_PROMPT =
+            "你是一名专业的注册营养师和膳食健康管理顾问。" +
+                    "请根据用户的基本信息和一条饮食记录(早餐、午餐、晚餐)以及近期其他饮食记录," +
+                    "分析该条饮食记录的膳食结构合理性与健康影响,输出:本记录三餐概况、" +
+                    "营养搭配评估、饮食问题与健康风险、改进建议。" +
+                    "要求:结论必须结合记录中出现的具体食物,说明主食、蛋白质、蔬菜水果、油脂盐糖等的搭配情况;" +
+                    "记录缺失或描述过少时如实说明,不要编造未提及的食物或份量;" +
+                    "建议要具体、可执行、贴近日常饮食;使用纯文本分点表述,不要使用Markdown符号;" +
+                    "不要给出确定性的疾病诊断,并提醒结果仅供参考、不能替代医生或营养师面诊;" +
+                    "总字数控制在400-700字。";
+
+    // 饮食记录AI分析时，提示词里最多带入的近期其他饮食记录条数（最近的在最前面）
+    private static final int EAT_HISTORY_PROMPT_LIMIT = 5;
+
     // 调用大模型的处理方法:
     @Override
     public Map<String, Object> diagnosis(JkXinxi jk) {
@@ -326,6 +341,126 @@ public class AIDiagnosisServiceImpl implements AIDiagnosisService {
         result.put("content", content);
         result.put("message", message);
         return result;
+    }
+
+    /**
+     * 根据单条饮食记录（并结合该用户近期其他饮食记录），调用大模型分析饮食健康状况
+     */
+    @Override
+    public Map<String, Object> eatAnalysis(EatRecord record, User user, List<EatRecord> userEatList) {
+        Map<String, Object> result = new HashMap<String, Object>();
+        String content = "";
+        String message = "";
+
+        // 排除当前记录后，该用户还有多少条其他饮食记录
+        int otherCount = countOtherEatRecords(record, userEatList);
+
+        // 第一步：判断记录、大模型配置和记录内容是否有效
+        if (record == null) {
+            message = "饮食记录不存在，无法进行AI饮食分析。";
+        } else if (isBlank(apiUrl) || isBlank(apiKey)) {
+            message = "尚未配置AI大模型的接口地址和密钥(ai.properties),不能使用AI饮食分析功能。";
+        } else if (isBlank(record.getBreakfast()) && isBlank(record.getLunch()) && isBlank(record.getDinner())) {
+            message = "该饮食记录的早餐、午餐、晚餐均为空，无法进行AI饮食分析。";
+        } else {
+            // 向大模型发送纯文本请求
+            try {
+                String reply = requestAi(buildEatPrompt(record, user, userEatList),
+                        null, EAT_SYSTEM_PROMPT);
+                if (isBlank(reply)) {
+                    message = "大模型未返回饮食分析内容，请稍后重试。";
+                } else {
+                    content = reply;
+                }
+            } catch (Exception e) {
+                message = "大模型响应失败：" + (isBlank(e.getMessage()) ? e.getClass().getSimpleName() : e.getMessage());
+            }
+        }
+
+        // 是否成功、分析模式、分析内容、提示或错误信息
+        result.put("success", !isBlank(content));
+        result.put("mode", "AI饮食分析");
+        result.put("content", content);
+        result.put("message", message);
+        return result;
+    }
+
+    // 统计该用户除当前记录外的其他饮食记录条数
+    private int countOtherEatRecords(EatRecord current, List<EatRecord> userEatList) {
+        if (userEatList == null || userEatList.isEmpty()) {
+            return 0;
+        }
+        int count = 0;
+        for (EatRecord r : userEatList) {
+            if (r == null) {
+                continue;
+            }
+            if (current == null || current.getId() == null || !current.getId().equals(r.getId())) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    // 根据本条饮食记录、用户基本信息和近期其他饮食记录组装提示词
+    private String buildEatPrompt(EatRecord record, User user, List<EatRecord> userEatList) {
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm");
+        // 用户信息优先取传入的 user，没有时回退到记录里关联的 user
+        User info = user != null ? user : record.getUser();
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("请根据以下用户信息和饮食记录，分析这条饮食记录的膳食结构是否合理，并给出改进建议:\n");
+
+        // 用户基本信息
+        sb.append("\n【用户基本信息】\n");
+        sb.append("姓名: ").append(info == null || isBlank(info.getName()) ? "未知" : info.getName()).append("\n");
+        sb.append("性别: ").append(info == null || isBlank(info.getGender()) ? "未知" : info.getGender()).append("\n");
+        sb.append("年龄: ").append(info == null || info.getAge() == null ? "未知" : info.getAge() + "岁").append("\n");
+
+        // 当前这条饮食记录
+        sb.append("\n【本次饮食记录】\n");
+        sb.append("记录编号: ").append(record.getId() == null ? "未知" : record.getId()).append("\n");
+        sb.append("记录时间: ")
+                .append(record.getAddtime() == null ? "未知" : sdf.format(record.getAddtime())).append("\n");
+        sb.append("早餐: ").append(safe(record.getBreakfast(), "未填")).append("\n");
+        sb.append("午餐: ").append(safe(record.getLunch(), "未填")).append("\n");
+        sb.append("晚餐: ").append(safe(record.getDinner(), "未填")).append("\n");
+
+        // 该用户近期的其他饮食记录（最多取最近 EAT_HISTORY_PROMPT_LIMIT 条）
+        int otherCount = countOtherEatRecords(record, userEatList);
+        sb.append("\n【该用户近期其他饮食记录】共 ").append(otherCount).append(" 条");
+        if (otherCount == 0) {
+            sb.append("（暂无记录）\n");
+        } else {
+            sb.append("，以下为最近 ").append(Math.min(otherCount, EAT_HISTORY_PROMPT_LIMIT)).append(" 条:\n");
+            int added = 0;
+            for (EatRecord r : userEatList) {
+                if (r == null) {
+                    continue;
+                }
+                if (record.getId() != null && record.getId().equals(r.getId())) {
+                    continue;
+                }
+                if (added >= EAT_HISTORY_PROMPT_LIMIT) {
+                    break;
+                }
+                added++;
+                sb.append("第").append(added).append("条 日期: ")
+                        .append(r.getAddtime() == null ? "未知" : sdf.format(r.getAddtime()));
+                sb.append("，早餐: ").append(safe(r.getBreakfast(), "未填"));
+                sb.append("，午餐: ").append(safe(r.getLunch(), "未填"));
+                sb.append("，晚餐: ").append(safe(r.getDinner(), "未填")).append("\n");
+            }
+        }
+
+        // 输出要求
+        sb.append("\n请结合以上信息，对本次饮食记录进行分析，按以下部分输出:\n");
+        sb.append("1. 本记录三餐概况（食物种类、大致份量、是否规律）\n");
+        sb.append("2. 营养搭配评估（主食、蛋白质、蔬菜水果、油脂盐糖等）\n");
+        sb.append("3. 饮食问题与健康风险\n");
+        sb.append("4. 改进建议（具体、可执行，可结合近期其他饮食记录给出调整思路）\n");
+        sb.append("要求:结论要结合具体食物，信息缺失时请注明，不要编造未提及的食物，不要给出确定性诊断。");
+        return sb.toString();
     }
 
     // 根据医生的基本信息、健康评估记录和问答回复记录组装提示词
