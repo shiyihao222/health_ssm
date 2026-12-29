@@ -34,4 +34,7 @@ public interface JkXinxiService {
 
     // 按查询条件查询全部健康信息（导出用，不分页）：name 为空表示查询全部
     List<JkXinxi> getJkXinxiByName(String name);
+
+    // 根据用户id查询该用户的全部健康信息（最近的在最前面）
+    List<JkXinxi> getJkXinxiByUid(Integer uid);
 }

@@ -102,6 +102,59 @@
         .f_sp {
             letter-spacing: 16px;
         }
+
+        /* 头像预览框：与注册页一致，固定尺寸、圆角，图片等比缩放不拉伸 */
+        .photo-box {
+            display: none; /* 未选择图片时隐藏 */
+            width: 120px;
+            height: 150px;
+            margin-top: 10px;
+            overflow: hidden;
+            border: 1px solid #e6e6e6;
+            border-radius: 10px;
+            background: #fafafa;
+        }
+
+        .photo-box img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            /* 等比缩放：短边填满、长边裁剪，图片不会被拉伸变形 */
+            object-fit: cover;
+        }
+
+        /* 校验提示文字 */
+        .tip {
+            display: block;
+            padding-top: 4px;
+            font-size: 12px;
+            line-height: 18px;
+            color: #999;
+        }
+
+        .tip.err {
+            color: #FF5722;
+        }
+
+        .tip.ok {
+            color: #009688;
+        }
+
+        /* 列表中头像缩略图 */
+        .avatar-thumb {
+            width: 50px;
+            height: 50px;
+            object-fit: cover;
+            border-radius: 6px;
+            border: 1px solid #e6e6e6;
+            cursor: pointer;
+            vertical-align: middle;
+        }
+
+        .avatar-none {
+            color: #999;
+            font-size: 12px;
+        }
     </style>
     <style type="text/css">
         .layui-table{
@@ -149,6 +202,7 @@
             <th>创建时间</th>
             <th>用户账号</th>
             <th>用户姓名</th>
+            <th>头像</th>
             <th>用户密码</th>
             <th>用户性别</th>
             <th>用户年龄</th>
@@ -165,6 +219,29 @@
                 <td><fmt:formatDate value="${u.addtime}" pattern="yyyy-MM-dd HH:mm:ss"/></td>
                 <td><c:out value="${u.account}"/></td>
                 <td><c:out value="${u.name}"/></td>
+                <td>
+                    <c:choose>
+                        <c:when test="${empty u.photo}">
+                            <span class="avatar-none">暂无头像</span>
+                        </c:when>
+                        <c:otherwise>
+                            <%-- 头像访问路径：新数据存 /upload/xxx，旧数据可能只存文件名 --%>
+                            <c:set var="uPhoto" value="${fn:trim(u.photo)}"/>
+                            <c:choose>
+                                <c:when test="${fn:startsWith(uPhoto, 'http://') or fn:startsWith(uPhoto, 'https://') or fn:startsWith(uPhoto, '/')}">
+                                    <c:set var="uPhotoUrl" value="${uPhoto}"/>
+                                </c:when>
+                                <c:otherwise>
+                                    <c:set var="uPhotoUrl" value="/upload/${uPhoto}"/>
+                                </c:otherwise>
+                            </c:choose>
+                            <img class="avatar-thumb" src="<c:out value='${uPhotoUrl}'/>"
+                                 data-src="<c:out value='${uPhotoUrl}'/>" alt="头像" title="点击查看大图"
+                                 onerror="this.onerror=null;this.style.display='none';this.nextElementSibling.style.display='inline';">
+                            <span class="avatar-none" style="display:none;">暂无头像</span>
+                        </c:otherwise>
+                    </c:choose>
+                </td>
                 <td><c:out value="${u.pwd}"/></td>
                 <td><c:out value="${u.gender}"/></td>
                 <td>${u.age}</td>
@@ -172,6 +249,9 @@
                 <td><c:out value="${u.phone}"/></td>
                 <td><c:out value="${u.email}"/></td>
                 <td class="td-manage">
+                    <a title="AI分析" class="aiAnalyze" href="javascript:;" data-id="${u.uid}">
+                        <i class="layui-icon">&#xe63a;</i>
+                    </a>
                     <a title="编辑" class="updateEdit" href="javascript:;"
                        data-id="${u.uid}" data-page="${page.pageNum}">
                         <i class="layui-icon">&#xe642;</i>
@@ -184,7 +264,7 @@
         </c:forEach>
         <c:if test="${empty page.list}">
             <tr>
-                <td colspan="11">暂无数据</td>
+                <td colspan="12">暂无数据</td>
             </tr>
         </c:if>
         </tbody>
@@ -252,9 +332,15 @@
                 </div>
 
                 <div class="layui-form-item">
-                    <label class="layui-form-label">个人照片：</label>
+                    <label class="layui-form-label">头像：</label>
                     <div class="layui-input-block">
-                        <input type="file" name="photofile" id="photofile" accept="image/*" class="layui-input" autocomplete="off">
+                        <%-- onchange：选择文件后立即用 FileReader 读取并预览（与注册页一致） --%>
+                        <input type="file" name="photofile" id="photofile" accept="image/*" class="layui-input"
+                               autocomplete="off" onchange="previewAddPhoto(this)">
+                        <div class="photo-box" id="addPhotoBox">
+                            <img id="addPhotoImg" alt="头像预览">
+                        </div>
+                        <span id="addPhotoTip" class="tip"></span>
                     </div>
                 </div>
 
@@ -330,6 +416,11 @@
             deleteUser($(this).attr('data-id'));
         });
 
+        // 2.1 AI分析：弹层打开分析页（iframe），展示身份证解析结果与AI面相分析
+        $('.aiAnalyze').click(function () {
+            aiAnalyze($(this).attr('data-id'));
+        });
+
         // 3. 添加表单提交：先校验，再通过 AJAX 提交到控制器
         $('#addPatientForm').submit(function () {
             submitAdd();
@@ -373,12 +464,15 @@
             currentIndex = layer.open({
                 type: 1,                    // 弹框层级：1 表示页面层
                 title: '添加用户',            // 标题
-                area: ['500px', '640px'],   // 模态框大小
+                area: ['520px', '780px'],   // 模态框大小（比原来加高，容纳头像预览框）
                 content: $('#addModal'),    // 模态框文本内容
                 // 关闭弹层后把模态框重新隐藏，避免表单残留在页面上
                 end: function () {
                     $('#addModal').hide();
                     $('#addPatientForm')[0].reset();
+                    $('#addPhotoBox').hide();
+                    $('#addPhotoImg').attr('src', '');
+                    $('#addPhotoTip').text('').removeClass('err ok');
                     form.render('radio');
                     currentLayer = null;
                     currentIndex = null;
@@ -387,7 +481,64 @@
             // layui 会隐藏原生单选框并渲染自定义样式，这里渲染一次让性别单选框显示出来
             form.render('radio');
         });
+
+        // 点击列表中的头像缩略图，弹出大图预览
+        $('.avatar-thumb').click(function () {
+            var src = $(this).attr('data-src');
+            layer.open({
+                type: 1,
+                title: '头像预览',
+                area: ['auto', 'auto'],
+                shadeClose: true,
+                content: '<img src="' + src + '" alt="头像预览" '
+                    + 'style="display:block;max-width:320px;max-height:400px;">'
+            });
+        });
     });
+
+    // ===== 头像预览（与注册页 u_zhuCe.jsp 逻辑一致） =====
+    function previewAddPhoto(input) {
+        var box = document.getElementById('addPhotoBox');
+        var img = document.getElementById('addPhotoImg');
+        var file = input.files && input.files[0];
+        if (!file) {
+            // 未选择（或清空选择）时隐藏预览框
+            box.style.display = 'none';
+            img.src = '';
+            return;
+        }
+        if (!/^image\//.test(file.type)) {
+            setAddPhotoTip('请选择图片文件', false);
+            box.style.display = 'none';
+            input.value = '';
+            return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            setAddPhotoTip('头像图片不能超过 5MB', false);
+            box.style.display = 'none';
+            input.value = '';
+            return;
+        }
+        var reader = new FileReader();
+        reader.onload = function (e) {
+            img.src = e.target.result;
+            box.style.display = 'block'; // 有图片才显示
+        };
+        reader.readAsDataURL(file);
+        setAddPhotoTip('');
+    }
+
+    // 设置头像提示文字：ok=true 绿色，false 红色，空为灰色
+    function setAddPhotoTip(msg, ok) {
+        var $tip = $('#addPhotoTip');
+        $tip.text(msg || '');
+        $tip.removeClass('err ok');
+        if (msg && ok === false) {
+            $tip.addClass('err');
+        } else if (msg && ok === true) {
+            $tip.addClass('ok');
+        }
+    }
 
     // 当前时间文本，用于模态框里的“创建时间”展示
     function nowText() {
@@ -456,7 +607,7 @@
         if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)) {
             alert('请输入正确的邮箱地址'); return;
         }
-        if (!file) { alert('请选择个人照片'); return; }
+        if (!file) { alert('请选择头像'); return; }
         if (!/^image\//.test(file.type)) { alert('请选择图片文件'); return; }
         if (file.size > 5 * 1024 * 1024) { alert('头像图片不能超过 5MB'); return; }
 
@@ -511,6 +662,20 @@
             return;
         }
         window.location.href = listUrl(pageNum);
+    }
+
+    // 点击AI分析：用 iframe 弹层打开分析页（出生地/出生日期解析 + 头像面相分析）
+    function aiAnalyze(uid) {
+        layui.use(['layer'], function () {
+            var layer = layui.layer;
+            layer.open({
+                type: 2,                    // iframe 层
+                title: '用户AI分析',
+                area: ['860px', '720px'],
+                shadeClose: false,
+                content: contextPath + '/user/aiAnalyze/' + uid + '.do'
+            });
+        });
     }
 
     // 点击编辑：先弹出确认框，确定后发送根据id查询的请求（带查询条件）

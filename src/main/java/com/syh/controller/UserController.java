@@ -1,10 +1,19 @@
 package com.syh.controller;
 
+import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.github.pagehelper.PageInfo;
+import com.syh.pojo.EatRecord;
+import com.syh.pojo.JkXinxi;
+import com.syh.pojo.SportRecord;
 import com.syh.pojo.User;
+import com.syh.service.AIDiagnosisService;
+import com.syh.service.EatRecordService;
+import com.syh.service.JkXinxiService;
+import com.syh.service.SportRecordService;
 import com.syh.service.UserService;
+import com.syh.util.IdCardUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
@@ -27,7 +36,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.List;
 import java.util.Properties;
 import java.util.UUID;
@@ -78,6 +89,20 @@ public class UserController {
     // 声明业务对象，由 Spring 自动装配
     @Autowired
     private UserService userService;
+
+    // AI 诊断业务：面相分析调用多模态大模型
+    @Autowired
+    private AIDiagnosisService aiDiagnosisService;
+
+    // 患者状态分析需要读取用户的三类记录
+    @Autowired
+    private JkXinxiService jkXinxiService;
+
+    @Autowired
+    private EatRecordService eatRecordService;
+
+    @Autowired
+    private SportRecordService sportRecordService;
 
     /**
      * 全查用户，返回 JSON 数组给页面下拉列表使用。
@@ -424,6 +449,151 @@ public class UserController {
         result.put("success", success);
         result.put("msg", msg);
         return result.toJSONString();
+    }
+
+    // ==================== 用户管理：AI分析（身份证解析 + 面相分析 + 患者状态分析） ====================
+
+    /**
+     * 打开用户AI分析页面（用户列表中以弹层 iframe 打开）。
+     * 页面直接展示身份证号解析出的出生地、出生日期、性别、年龄，
+     * 并自动通过 AJAX 调用 POST /user/aiAnalyze/{uid}.do 获取面相分析、
+     * POST /user/patientAnalyze/{uid}.do 获取基于健康信息/饮食记录/运动记录的患者状态分析。
+     */
+    @GetMapping("/aiAnalyze/{uid}.do")
+    public String toAiAnalyze(@PathVariable Integer uid, Model model, HttpServletRequest request) {
+        User user = (uid == null || uid <= 0) ? null : userService.getUserById(uid.longValue());
+        if (user == null) {
+            return "redirect:" + listUrl(1, null);
+        }
+        model.addAttribute("user", user);
+        model.addAttribute("photoUrl", photoUrl(user));
+        model.addAttribute("hasPhoto", resolveAvatarFile(user, request) != null);
+        model.addAttribute("idInfo", IdCardUtil.analyze(user.getIdCard()));
+
+        // 患者状态分析的数据来源：健康信息、饮食记录、运动记录（均按时间倒序）
+        List<JkXinxi> healthList = jkXinxiService.getJkXinxiByUid(uid);
+        List<EatRecord> eatList = eatRecordService.getEatRecordsByUid(uid);
+        List<SportRecord> sportList = sportRecordService.getSportRecordsByUid(uid);
+        model.addAttribute("healthList", healthList);
+        model.addAttribute("eatList", eatList);
+        model.addAttribute("sportList", sportList);
+        model.addAttribute("healthCount", healthList.size());
+        model.addAttribute("eatCount", eatList.size());
+        model.addAttribute("sportCount", sportList.size());
+        return "aUser_ai";
+    }
+
+    /**
+     * 用户AI分析接口（AJAX）：读取头像转成 data URL，调用多模态大模型生成面相分析，返回 JSON。
+     */
+    @PostMapping(value = "/aiAnalyze/{uid}.do", produces = "application/json;charset=UTF-8")
+    @ResponseBody
+    public String aiAnalyze(@PathVariable Integer uid, HttpServletRequest request) {
+        JSONObject fail = new JSONObject();
+        fail.put("mode", "AI面相分析");
+        fail.put("content", "");
+        User user = (uid == null || uid <= 0) ? null : userService.getUserById(uid.longValue());
+        if (user == null) {
+            fail.put("success", false);
+            fail.put("message", "用户不存在，无法进行AI面相分析。");
+            return fail.toJSONString();
+        }
+        File avatar = resolveAvatarFile(user, request);
+        String photoDataUrl = null;
+        if (avatar != null) {
+            try {
+                photoDataUrl = toDataUrl(avatar);
+            } catch (Exception e) {
+                fail.put("success", false);
+                fail.put("message", "头像图片读取失败，无法进行面相分析。");
+                return fail.toJSONString();
+            }
+        }
+        return JSON.toJSONString(aiDiagnosisService.faceAnalysis(user, photoDataUrl));
+    }
+
+    /**
+     * 用户AI患者状态分析接口（AJAX）：
+     * 读取该用户的健康信息、饮食记录和运动记录，调用大模型综合评估患者状态，返回 JSON。
+     */
+    @PostMapping(value = "/patientAnalyze/{uid}.do", produces = "application/json;charset=UTF-8")
+    @ResponseBody
+    public String patientAnalyze(@PathVariable Integer uid) {
+        JSONObject fail = new JSONObject();
+        fail.put("mode", "AI患者状态分析");
+        fail.put("content", "");
+        User user = (uid == null || uid <= 0) ? null : userService.getUserById(uid.longValue());
+        if (user == null) {
+            fail.put("success", false);
+            fail.put("message", "用户不存在，无法进行AI患者状态分析。");
+            return fail.toJSONString();
+        }
+        return JSON.toJSONString(aiDiagnosisService.patientAnalysis(user,
+                jkXinxiService.getJkXinxiByUid(uid),
+                eatRecordService.getEatRecordsByUid(uid),
+                sportRecordService.getSportRecordsByUid(uid)));
+    }
+
+    // 头像访问路径：http(s) 或 / 开头直接使用，否则拼 /upload/
+    private String photoUrl(User user) {
+        String photo = user == null || user.getPhoto() == null ? "" : user.getPhoto().trim();
+        if (photo.isEmpty()) {
+            return "";
+        }
+        if (photo.startsWith("http://") || photo.startsWith("https://") || photo.startsWith("/")) {
+            return photo;
+        }
+        return UPLOAD_DIR + "/" + photo;
+    }
+
+    // 定位用户头像文件：只取路径中的文件名，防止 ../ 越权读取
+    private File resolveAvatarFile(User user, HttpServletRequest request) {
+        String photo = user == null || user.getPhoto() == null ? "" : user.getPhoto().trim();
+        if (photo.isEmpty() || photo.startsWith("http://") || photo.startsWith("https://")) {
+            return null;
+        }
+        String name = photo.substring(photo.lastIndexOf('/') + 1).trim();
+        if (name.isEmpty() || name.indexOf("..") >= 0) {
+            return null;
+        }
+        String uploadPath = request.getServletContext().getRealPath(UPLOAD_DIR);
+        if (uploadPath != null) {
+            File file = new File(uploadPath, name);
+            if (file.isFile()) {
+                return file;
+            }
+        }
+        // 部署目录中找不到时，回退到项目源码目录里的 upload（本地开发环境）
+        File localDir = resolveLocalUploadDir(uploadPath);
+        if (localDir != null) {
+            File file = new File(localDir, name);
+            if (file.isFile()) {
+                return file;
+            }
+        }
+        return null;
+    }
+
+    // 把头像文件转成 data URL（base64），供多模态大模型识别图片内容
+    private String toDataUrl(File file) throws IOException {
+        String name = file.getName().toLowerCase();
+        String mime;
+        if (name.endsWith(".png")) {
+            mime = "image/png";
+        } else if (name.endsWith(".gif")) {
+            mime = "image/gif";
+        } else if (name.endsWith(".bmp")) {
+            mime = "image/bmp";
+        } else if (name.endsWith(".webp")) {
+            mime = "image/webp";
+        } else {
+            mime = "image/jpeg";
+        }
+        byte[] bytes = Files.readAllBytes(file.toPath());
+        if (bytes.length > 8 * 1024 * 1024) {
+            throw new IOException("avatar too large");
+        }
+        return "data:" + mime + ";base64," + Base64.getEncoder().encodeToString(bytes);
     }
 
     // 去掉首尾空格，身份证统一转大写

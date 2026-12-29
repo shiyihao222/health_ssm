@@ -71,6 +71,13 @@ public interface JkXinxiMapper {
             "</script>"})
     List<JkXinxi> getAllJKXinXi(@Param("name") String name);
 
+    // 根据用户id查询该用户的全部健康信息（最近的在最前面），用于用户AI患者状态分析
+    @ResultMap("jkMap")
+    @Select("select j.*,u.uid,u.name,u.gender,u.age,u.id_card from jk_xinxi j, user u " +
+            "where j.uid = u.uid and j.uid = #{uid} " +
+            "order by j.addtime desc, j.id desc")
+    List<JkXinxi> getJkXinXiByUid(@Param("uid") Integer uid);
+
 }
 
 

@@ -87,7 +87,7 @@ public interface SportRecordMapper {
 
     // 根据用户id查询该用户的全部运动记录（供 UserMapper 的一对多嵌套查询使用）
     @Select("SELECT id, addtime, uid, exercise_event, exercise_duration, exercise_content " +
-            "FROM sport_record WHERE uid = #{uid}")
+            "FROM sport_record WHERE uid = #{uid} ORDER BY addtime DESC, id DESC")
     @ResultMap("sportRecordBaseMap")
     List<SportRecord> selectByUid(Integer uid);
 

@@ -71,6 +71,26 @@
             padding: 0 10px;
             background-color: #fff;
         }
+
+        /* 头像预览框：与注册页一致，尺寸固定、圆角，图片等比缩放不拉伸 */
+        .photo-box {
+            display: none; /* 没有头像时隐藏 */
+            width: 120px;
+            height: 150px;
+            margin-top: 10px;
+            overflow: hidden;
+            border: 1px solid #e6e6e6;
+            border-radius: 10px;
+            background: #fafafa;
+        }
+
+        .photo-box img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            /* 等比缩放：短边填满、长边裁剪，图片不会被拉伸变形 */
+            object-fit: cover;
+        }
     </style>
     <script>
         // 18 位身份证校验：格式 + 出生日期 + 校验码
@@ -95,6 +115,33 @@
             return checkCode[sum % 11] === v.charAt(17);
         }
 
+        // 头像预览：选择文件后立即用 FileReader 读取并显示在预览框（与注册页逻辑一致）
+        // 编辑时取消选择或选到非法文件，保留原有头像预览
+        function previewPhoto(input) {
+            var box = document.getElementById('photoBox');
+            var img = document.getElementById('photoImg');
+            var file = input.files && input.files[0];
+            if (!file) {
+                return;
+            }
+            if (!/^image\//.test(file.type)) {
+                alert('请选择图片文件');
+                input.value = '';
+                return;
+            }
+            if (file.size > 5 * 1024 * 1024) {
+                alert('头像图片不能超过 5MB');
+                input.value = '';
+                return;
+            }
+            var reader = new FileReader();
+            reader.onload = function (e) {
+                img.src = e.target.result;
+                box.style.display = 'block'; // 有图片才显示
+            };
+            reader.readAsDataURL(file);
+        }
+
         $(function () {
             // 渲染性别单选框（layui 会隐藏原生单选框并生成自定义样式）
             layui.use('form', function () {
@@ -106,31 +153,6 @@
             if (msg) {
                 alert(msg);
             }
-
-            // 重新选择照片时即时预览
-            $('#photofile').change(function () {
-                var file = this.files && this.files[0];
-                if (!file) {
-                    return;
-                }
-                if (!/^image\//.test(file.type)) {
-                    alert('请选择图片文件');
-                    this.value = '';
-                    return;
-                }
-                if (file.size > 5 * 1024 * 1024) {
-                    alert('照片图片不能超过 5MB');
-                    this.value = '';
-                    return;
-                }
-                var reader = new FileReader();
-                reader.onload = function (e) {
-                    var img = document.getElementById('photoImg');
-                    img.src = e.target.result;
-                    img.style.display = 'inline';
-                };
-                reader.readAsDataURL(file);
-            });
 
             // 提交前做非空和格式校验
             $('#f_auto').submit(function () {
@@ -168,7 +190,7 @@
                 }
                 if (file) {
                     if (!/^image\//.test(file.type)) { alert('请选择图片文件'); return false; }
-                    if (file.size > 5 * 1024 * 1024) { alert('照片图片不能超过 5MB'); return false; }
+                    if (file.size > 5 * 1024 * 1024) { alert('头像图片不能超过 5MB'); return false; }
                 }
                 return true;
             });
@@ -289,14 +311,14 @@
 
         <div class="layui-form-item">
             <label for="photofile" class="layui-form-label">
-                <span class="">个人照片</span>
+                <span class="">头像</span>
             </label>
             <div class="layui-input-inline">
-                <p><span><img id="photoImg" width="200" height="230" src="<c:out value='${photoUrl}'/>"
-                              <c:if test="${empty photoUrl}">style="display:none;"</c:if>></span></p>
-                <input type="hidden" name="currentPhoto" value="<c:out value='${doctor.photo}'/>"> <!-- 保存当前照片路径 -->
-                <div class="layui-input-inline">
-                    <input type="file" id="photofile" name="photofile" accept="image/*" autocomplete="off" class="layui-input">
+                <%-- onchange：选择文件后立即用 FileReader 读取并替换预览（与注册页一致） --%>
+                <input type="file" id="photofile" name="photofile" accept="image/*" autocomplete="off"
+                       class="layui-input" onchange="previewPhoto(this)">
+                <div class="photo-box" id="photoBox" <c:if test="${not empty photoUrl}">style="display:block;"</c:if>>
+                    <img id="photoImg" alt="头像预览" <c:if test="${not empty photoUrl}">src="<c:out value='${photoUrl}'/>" onerror="this.onerror=null;this.parentNode.style.display='none';"</c:if>>
                 </div>
             </div>
         </div>

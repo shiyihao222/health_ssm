@@ -100,6 +100,15 @@ public class JkXinxiServiceImpl implements JkXinxiService {
         return jkXinxiMapper.getAllJKXinXi(condition);
     }
 
+    @Override
+    public List<JkXinxi> getJkXinxiByUid(Integer uid) {
+        // 业务判断：uid 不合法时返回空集合，避免无意义的查询
+        if (uid == null || uid <= 0) {
+            return java.util.Collections.emptyList();
+        }
+        return jkXinxiMapper.getJkXinXiByUid(uid);
+    }
+
     // 判断表单值是否为空（null、空字符串或只有空白字符）
     private boolean isBlank(Object value) {
         return value == null || String.valueOf(value).trim().isEmpty();

@@ -85,7 +85,8 @@ public interface EatRecordMapper {
     int updateByPrimaryKey(EatRecord record);
 
     // 根据用户id查询该用户的全部饮食记录（供 UserMapper 的一对多嵌套查询使用）
-    @Select("SELECT id, addtime, uid, dinner, breakfast, lunch FROM eat_record WHERE uid = #{uid}")
+    @Select("SELECT id, addtime, uid, dinner, breakfast, lunch FROM eat_record WHERE uid = #{uid} " +
+            "ORDER BY addtime DESC, id DESC")
     @ResultMap("eatRecordBaseMap")
     List<EatRecord> selectByUid(Integer uid);
 

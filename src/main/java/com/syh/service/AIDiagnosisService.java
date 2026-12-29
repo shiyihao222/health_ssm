@@ -1,12 +1,18 @@
 package com.syh.service;
 
+import com.syh.pojo.Doctor;
+import com.syh.pojo.EatRecord;
 import com.syh.pojo.JkXinxi;
+import com.syh.pojo.SportRecord;
+import com.syh.pojo.User;
 
+import java.util.List;
 import java.util.Map;
 
 /**
  * AI 健康诊断业务接口
- * 负责调用大模型接口，根据用户的健康信息生成健康评估与建议
+ * 负责调用大模型接口，根据用户的健康信息生成健康评估与建议，
+ * 以及根据用户头像生成 AI 面相分析
  */
 public interface AIDiagnosisService {
 
@@ -26,4 +32,37 @@ public interface AIDiagnosisService {
      * @return 例如 "22.86(正常)"，数据不合法时返回空字符串
      */
     String jiSuanBMI(JkXinxi jk);
+
+    /**
+     * 根据用户头像调用多模态大模型进行面相分析。
+     *
+     * @param user         用户（提供姓名、性别、年龄作为提示信息）
+     * @param photoDataUrl 头像图片的 data URL（data:image/jpeg;base64,...），为空表示没有可用头像
+     * @return 分析结果，包含 success（是否成功）、mode（分析模式）、
+     *         content（面相分析内容）、message（提示或错误信息）
+     */
+    Map<String, Object> faceAnalysis(User user, String photoDataUrl);
+
+    /**
+     * 根据医生头像调用多模态大模型进行面相分析。
+     *
+     * @param doctor       医生（提供姓名、性别、年龄、职称作为提示信息）
+     * @param photoDataUrl 头像图片的 data URL（data:image/jpeg;base64,...），为空表示没有可用头像
+     * @return 分析结果，包含 success（是否成功）、mode（分析模式）、
+     *         content（面相分析内容）、message（提示或错误信息）
+     */
+    Map<String, Object> faceAnalysis(Doctor doctor, String photoDataUrl);
+
+    /**
+     * 根据用户的健康信息、饮食记录和运动记录，调用大模型综合评估患者当前状态。
+     *
+     * @param user       用户（提供姓名、性别、年龄等基本信息）
+     * @param healthList 该用户的健康信息（按时间倒序，可为空）
+     * @param eatList    该用户的饮食记录（按时间倒序，可为空）
+     * @param sportList  该用户的运动记录（按时间倒序，可为空）
+     * @return 分析结果，包含 success（是否成功）、mode（分析模式）、
+     *         content（患者状态分析内容）、message（提示或错误信息）
+     */
+    Map<String, Object> patientAnalysis(User user, List<JkXinxi> healthList,
+                                        List<EatRecord> eatList, List<SportRecord> sportList);
 }
